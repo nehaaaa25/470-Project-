@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_header, status_badge %}
+{% block title %}Payment #{{ payment.id }}{% endblock %}
+{% block content %}
+<nav aria-label="breadcrumb"><ol class="breadcrumb small">
+  <li class="breadcrumb-item"><a href="/payments">Payments</a></li>
+  <li class="breadcrumb-item active" aria-current="page">Payment #{{ payment.id }}</li>
+</ol></nav>
+
+{% call page_header("Payment #" ~ payment.id, "credit-card") %}{{ status_badge(payment.status) }}{% endcall %}
+
+<div class="row g-4">
+  <div class="col-12 col-lg-6">
+    {% if payment.status == "paid" %}
+      <div class="alert alert-success"><i class="bi bi-check-circle"></i> Payment successful. Your receipt is ready.</div>
+    {% elif payment.status == "pending" %}
+      <div class="alert alert-warning"><i class="bi bi-hourglass-split"></i> This payment was started but not finished. You can start a new one from
+        <a href="{{ payment.back_url }}">the page you paid from</a>.</div>
+    {% elif payment.status == "refund_due" %}
+      <div class="alert alert-danger"><i class="bi bi-arrow-counterclockwise"></i> This was paid after the item had already been paid for or cancelled.
+        The money was received and staff will refund it.</div>
+    {% else %}
+      <div class="alert alert-secondary"><i class="bi bi-x-circle"></i> {{ "The payment was cancelled." if payment.status == "cancelled" else "The payment did not go through." }} No money was taken.
+        <a href="{{ payment.back_url }}">Try again</a>.</div>
+    {% endif %}
+
+    <div class="card">
+      <div class="card-body">
+        <dl class="row mb-0">
+          <dt class="col-5">For</dt><dd class="col-7">{{ payment.description }}</dd>
+          <dt class="col-5">Amount</dt><dd class="col-7">{{ payment.amount|taka }}</dd>
+          <dt class="col-5">Method</dt><dd class="col-7">{{ payment.method_label }} <span class="badge text-bg-light border">sandbox</span></dd>
+          <dt class="col-5">Payer</dt><dd class="col-7">{{ payment.payer.name }}</dd>
+          <dt class="col-5">Transaction ID</dt><dd class="col-7"><code>{{ payment.transaction_id }}</code></dd>
+          {% if payment.gateway_ref %}<dt class="col-5">Gateway reference</dt><dd class="col-7"><code>{{ payment.gateway_ref }}</code></dd>{% endif %}
+          <dt class="col-5">Started</dt><dd class="col-7">{{ payment.created_at.strftime("%d %b %Y, %H:%M") if payment.created_at else "—" }}</dd>
+          {% if payment.paid_at %}<dt class="col-5">Paid</dt><dd class="col-7">{{ payment.paid_at.strftime("%d %b %Y, %H:%M") }}</dd>{% endif %}
+        </dl>
+      </div>
+    </div>
+    <div class="mt-3 d-flex gap-2">
+      {% if payment.receipt %}<a class="btn btn-eco" href="/payments/receipts/{{ payment.receipt.receipt_no }}"><i class="bi bi-receipt"></i> View receipt</a>{% endif %}
+      <a class="btn btn-outline-secondary" href="{{ payment.back_url }}">Continue</a>
+    </div>
+  </div>
+</div>
+{% endblock %}

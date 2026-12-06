@@ -20,7 +20,19 @@ from starlette.middleware.sessions import SessionMiddleware
 
 from app.config import BASE_DIR, settings
 from app.dependencies import LoginRequired, load_current_user
-from app.routers import auth, centres, materials, pages, special_items, sponsors, zones
+from app.routers import (
+    auth,
+    centre_map,
+    centres,
+    marketplace,
+    materials,
+    pages,
+    payments,
+    plans,
+    special_items,
+    sponsors,
+    zones,
+)
 from app.templating import render
 
 app = FastAPI(title=settings.app_name, dependencies=[Depends(load_current_user)])
@@ -30,8 +42,10 @@ app.add_middleware(SessionMiddleware, secret_key=settings.secret_key, same_site=
 
 app.mount("/static", StaticFiles(directory=BASE_DIR / "app" / "static"), name="static")
 
-for module in (pages, auth, materials, zones, centres, sponsors, special_items):
+for module in (pages, auth, materials, zones, centres, sponsors, special_items, plans, payments, marketplace,
+               centre_map):
     app.include_router(module.router)
+app.include_router(marketplace.ws_router)  # live negotiation chat (WebSocket)
 
 
 @app.exception_handler(LoginRequired)

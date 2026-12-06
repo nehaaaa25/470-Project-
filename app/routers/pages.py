@@ -5,6 +5,12 @@ from sqlalchemy import func, select, text
 from app.dependencies import DbSession, LoggedInUser
 from app.models import (
     CollectionCentre,
+    ListingStatus,
+    MarketplaceListing,
+    OfferStatus,
+    PurchaseOffer,
+    Subscription,
+    SubscriptionStatus,
     Collector,
     MaterialCategory,
     Reward,
@@ -13,7 +19,7 @@ from app.models import (
     SpecialItemRequest,
     Sponsor,
 )
-from app.services import special_item_service
+from app.services import chat_service, plan_service, special_item_service
 from app.services.auth_service import FIELD_LABELS, PROFILE_FIELDS
 from app.templating import render
 
@@ -43,15 +49,43 @@ def _stats(db, user) -> list[dict]:
              "value": _count(db, SpecialItemRequest, SpecialItemRequest.status == "pending"),
              "url": "/special-items?status=pending"},
         ]
+        stats.append({"label": "Paused (unpaid) plans",
+                      "value": _count(db, Subscription, Subscription.status == SubscriptionStatus.PAUSED),
+                      "url": "/plans?status=paused"})
         if role == Role.ADMINISTRATOR:
             stats.append({"label": "Sponsors", "value": _count(db, Sponsor), "url": "/sponsors"})
+            stats.append({"label": "Open marketplace listings",
+                          "value": _count(db, MarketplaceListing, MarketplaceListing.status == ListingStatus.OPEN),
+                          "url": "/marketplace?status=open"})
         return stats
     if role == Role.RESIDENT:
         counts = special_item_service.count_by_status(db, resident=user)
+        plan_service.sync_resident(db, user)
+        subscription = plan_service.current_subscription(db, user)
         return [
+            {"label": "Pickup plan", "value": subscription.status.capitalize() if subscription else "Not yet",
+             "url": "/plans"},
             {"label": "Pending requests", "value": counts["pending"], "url": "/special-items?status=pending"},
             {"label": "Approved requests", "value": counts["approved"], "url": "/special-items?status=approved"},
+            {"label": "Open listings", "value": _count(db, MarketplaceListing, MarketplaceListing.seller_id == user.id,
+                                                        MarketplaceListing.status == ListingStatus.OPEN),
+             "url": "/marketplace"},
+            {"label": "Unread chat messages", "value": chat_service.unread_count(db, user), "url": "/marketplace"},
             {"label": "Materials in guide", "value": _count(db, MaterialCategory), "url": "/materials"},
+        ]
+    if role == Role.RECYCLER:
+        return [
+            {"label": "Open listings to buy",
+             "value": _count(db, MarketplaceListing, MarketplaceListing.status == ListingStatus.OPEN),
+             "url": "/marketplace"},
+            {"label": "Your pending offers", "value": _count(db, PurchaseOffer, PurchaseOffer.recycler_id == user.id,
+                                                             PurchaseOffer.status == OfferStatus.PENDING),
+             "url": "/marketplace"},
+            {"label": "Deals in progress", "value": _count(
+                db, PurchaseOffer, PurchaseOffer.recycler_id == user.id, PurchaseOffer.status == OfferStatus.ACCEPTED,
+                PurchaseOffer.listing.has(MarketplaceListing.status == ListingStatus.RESERVED)),
+             "url": "/marketplace"},
+            {"label": "Unread chat messages", "value": chat_service.unread_count(db, user), "url": "/marketplace"},
         ]
     if role == Role.SPONSOR:
         return [

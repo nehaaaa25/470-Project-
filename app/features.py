@@ -1,4 +1,4 @@
-"""The 5 Sprint-1 features: who owns each one, where it lives and who can open it.
+"""The features built so far: who owns each one, where it lives and who can open it.
 
 Used by the navbar, home page and dashboard.
 `roles` = the account types that can open the feature (None = everyone, even logged-out visitors).
@@ -28,6 +28,21 @@ FEATURES = [
         "no": 5, "title": "Special Item Collection Requests", "short": "Special Items", "owner": "Neha",
         "url": "/special-items", "icon": "box-seam", "roles": ("resident", "manager", "administrator"),
         "blurb": "Request help with bulky, electronic or hazardous items.",
+    },
+    {
+        "no": 1, "title": "Waste Pickup Plans & Online Payment", "short": "Pickup Plans", "owner": "Neha",
+        "url": "/plans", "icon": "calendar-check", "roles": ("resident", "manager", "administrator"),
+        "blurb": "Choose a weekly or twice-weekly plan, pay online (bKash / SSLCommerz sandbox) and book extra pickups.",
+    },
+    {
+        "no": 2, "title": "Recyclables Marketplace", "short": "Marketplace", "owner": "Neha",
+        "url": "/marketplace", "icon": "shop", "roles": ("resident", "recycler", "administrator"),
+        "blurb": "Sell bulk recyclables to recyclers: offers, live chat, pickup, weighing and online payment.",
+    },
+    {
+        "no": 3, "title": "Nearby Recycling Centre Map", "short": "Centre Map", "owner": "Neha",
+        "url": "/map", "icon": "map", "roles": None,
+        "blurb": "See centres on a map, filter by the materials they accept and find the nearest one.",
     },
 ]
 

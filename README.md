@@ -20,7 +20,7 @@ Shared pieces you will reuse:
 - `app/services/validation.py` turns form text into clean values or raises `ServiceError` with a friendly message.
 - `app/templates/_macros.html` has form helpers: `input`, `textarea`, `checkbox`, `select`, `multi_check`, `post_button`, and more.
 
-## Sprint 1 features (done)
+## Features (done)
 
 | # | Feature | Owner | URL | Files |
 |---|---|---|---|---|
@@ -29,16 +29,22 @@ Shared pieces you will reuse:
 | 14 | Collection Centre Management | Nowrin | `/centres` | `models/centre.py`, `services/centre_service.py`, `routers/centres.py`, `templates/centres/` |
 | 20 | Sponsor & Reward Commitment Management | Rifa | `/sponsors` | `models/reward.py`, `services/reward_service.py`, `routers/sponsors.py`, `templates/sponsors/` |
 | 5 | Special Item Collection Requests | Neha | `/special-items` | `models/special_item.py`, `services/special_item_service.py`, `routers/special_items.py`, `templates/special_items/` |
+| 1 | Waste Pickup Plans & Online Payment | Neha | `/plans`, `/payments` | `models/plan.py`, `models/payment.py`, `services/plan_service.py`, `services/payment_service.py`, `services/payment_gateways.py`, `routers/plans.py`, `routers/payments.py`, `templates/plans/`, `templates/payments/` |
+| 2 | Recyclables Marketplace & Negotiation Chat | Neha | `/marketplace` | `models/marketplace.py`, `models/chat.py`, `services/marketplace_service.py`, `services/chat_service.py`, `routers/marketplace.py`, `templates/marketplace/`, `static/js/chat.js` |
+| 3 | Nearby Recycling Centre Map | Neha | `/map` | `routers/centre_map.py` (uses `services/centre_service.py`), `templates/map/`, `static/js/centre_map.js` |
 
 ### Who can do what
 
-| Feature | Visitors & everyone | Resident | Collector | Sponsor | Manager | Administrator |
-|---|---|---|---|---|---|---|
-| #4 Sorting guide | Browse and search | ✓ + AI photo scan | ✓ + AI photo scan | ✓ + AI photo scan | ✓ + AI photo scan | + manage categories, steps, bin types |
-| #10 Zones | — | — | Sees own zones on dashboard | — | Manage zones, register/manage collectors | Same as manager |
-| #14 Centres | Browse active centres, filter by material | ✓ | ✓ | ✓ | ✓ | + register, edit, deactivate, delete; sees inactive |
-| #20 Sponsors | — | — | — | Views own rewards and commitments | — | Register/manage sponsors, rewards, commitments |
-| #5 Special items | — | Submit, track, cancel own requests | — | — | Review (approve + refer / reject), manage specialist services | Same as manager |
+| Feature | Visitors & everyone | Resident | Collector | Recycler | Sponsor | Manager | Administrator |
+|---|---|---|---|---|---|---|---|
+| #4 Sorting guide | Browse and search | ✓ + AI photo scan | ✓ + AI photo scan | ✓ + AI photo scan | ✓ + AI photo scan | ✓ + AI photo scan | + manage categories, steps, bin types |
+| #10 Zones | — | — | Sees own zones on dashboard | — | — | Manage zones, register/manage collectors | Same as manager |
+| #14 Centres | Browse active centres, filter by material | ✓ | ✓ | ✓ | ✓ | ✓ | + register, edit, deactivate, delete; sees inactive |
+| #20 Sponsors | — | — | — | — | Views own rewards and commitments | — | Register/manage sponsors, rewards, commitments |
+| #5 Special items | — | Submit, track, cancel own requests | — | — | — | Review (approve + refer / reject), manage specialist services | Same as manager |
+| #1 Pickup plans | — | Choose a plan and pickup days, pay monthly, book and pay extra/special pickups, receipts | — | — | — | See all subscriptions (pending/active/paused/cancelled) and all payments | + add, edit, deactivate, delete plans |
+| #2 Marketplace | — | List recyclables (quantity, photo, price per kg), accept one offer, chat, confirm weight | — | Browse, make offers, chat, schedule pickup, record weight, pay | — | — | See all listings, close listings that break the rules |
+| #3 Centre map | Map of active centres, filter by materials, sort by distance | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 
 ### Main business rules
 - **#4 AI waste scanner** (`/materials/scan`, any logged-in user): the user takes or uploads a photo; Google Gemini picks **one category from our own guide** (or "unknown"), and the page shows that category's bin, biodegradable/recyclable status and preparation steps from the database. The AI never writes the advice itself. Photos are checked like special-item photos, sent to Gemini and **not stored**. Login is required so visitors cannot use up the free AI quota. Code: `services/waste_scan_service.py`; tests fake the AI, so they run offline.
@@ -47,6 +53,11 @@ Shared pieces you will reuse:
 - **#14:** capacity must be > 0; at least one accepted material; latitude and longitude are both given or both empty; inactive centres are hidden from the public.
 - **#20:** commitment end date ≥ start date and quantity ≥ 1; each commitment adds to the reward's stock; removing one can never make stock negative; a reward is redeemable only if active, in stock and covered by a currently valid commitment.
 - **#5:** only pending requests can be reviewed or cancelled; approval needs an active specialist service of the same item type; rejection needs a reason; residents only see their own requests and photos; photos are checked by file signature (JPG/PNG/WEBP, ≤ 5 MB) and stored outside `static/`.
+- **#1:** a resident has at most one open plan. Weekly plans need 1 pickup day, twice-weekly plans need 2. A new plan stays *pending* until the first month is paid; each payment covers one month (from today if the plan was pending or paused, otherwise from the due date). The next month can be paid from 7 days before it is due. After the due date there is a **7-day grace period**; then the plan is **paused** and its scheduled pickups are paused too. Paying resumes it (past paused pickups are marked skipped). Plan pickups are scheduled 14 days ahead. Extra (৳150) and special (৳400) pickups are booked 1–60 days ahead and confirmed only once paid; unpaid ones are cancelled once their pickup day arrives. A plan with subscribers cannot be deleted, only deactivated. Fees are set in `.env` (`EXTRA_PICKUP_FEE`, `SPECIAL_PICKUP_FEE`).
+- **#1 payments and receipts:** every payment (bKash or SSLCommerz) gets a unique transaction ID. A success is **verified server-to-server** with the gateway (amount, currency and transaction ID must match) before anything changes, and handling it twice is harmless. Every successful payment gets a receipt (`EW-<year>-<number>`) that can be printed or downloaded. A payment that arrives after the item was already paid or cancelled is kept and marked *refund due*. Residents see only their own payments; a seller also sees marketplace payments made to them; managers and admins see all.
+- **#2:** only recyclable categories can be listed. Prices are per kg; the final amount is **confirmed weight × agreed price**. A recycler has one pending offer per listing (making another updates it). The seller accepts one offer: the others are turned down, their chats close and the listing becomes *reserved*. The buyer schedules the pickup (future, within 60 days), records the weight at collection; the seller confirms that exact weight (or disputes it); then the buyer pays. Paying marks the listing *sold* and closes the chat. Either side can call off an unpaid deal, which reopens the listing.
+- **#2 chat:** each offer has its own negotiation chat that only the seller and that recycler can read. Messages are sent live over a WebSocket (`/marketplace/offers/<id>/chat/ws`), with a normal form as a fallback; text is limited to 1000 characters and always shown as plain text. The live part runs inside one server process, which is enough for this project.
+- **#3:** uses Leaflet with OpenStreetMap tiles. Only active centres that have coordinates appear on the map (the others are still listed). Ticking several materials shows only centres that accept **all** of them. "Use my location" sorts centres by distance and can limit them to a radius; the location stays in the browser.
 
 ## First-time setup (each team member)
 
@@ -88,13 +99,30 @@ Password for all of them: `Demo@12345`. They are for local demos only; never cre
 | Resident | resident@ecowaste.test |
 | Collector | collector@ecowaste.test, collector2@ecowaste.test |
 | Sponsor | sponsor@ecowaste.test |
+| Recycler | recycler@ecowaste.test |
+| Resident (business, has sample marketplace listings) | shop@ecowaste.test |
+
+### Online payments (sandbox only)
+
+No real money is ever moved. With no gateway keys in `.env`, EcoWaste uses a built-in **test gateway**: the payment button opens a pretend checkout where you can pay, fail or cancel. To try the real sandboxes, register free merchant sandbox accounts and fill in `.env`:
+- SSLCommerz: `SSLCOMMERZ_STORE_ID`, `SSLCOMMERZ_STORE_PASSWORD`
+- bKash (tokenized checkout): `BKASH_USERNAME`, `BKASH_PASSWORD`, `BKASH_APP_KEY`, `BKASH_APP_SECRET`
+
+The gateways send the user back to `/payments/return/...`. If you open the app through a tunnel or another address, set `PUBLIC_BASE_URL` to that address.
+
+### Daily job
+
+Unpaid plans are paused whenever a plan page or the dashboard opens. To also do it once a day (e.g. Windows Task Scheduler or cron), run:
+```bash
+python -m scripts.check_subscriptions
+```
 
 ## Tests
 
 ```bash
 python -m pytest
 ```
-The tests create a fresh SQLite database for each test, so they never touch MySQL. They cover login/logout and registration, access rules per role, the business rules of all 5 features, and that the Alembic migrations create exactly the tables in the models.
+The tests create a fresh SQLite database for each test, so they never touch MySQL. They cover login/logout and registration, access rules per role, the business rules of all 8 features (including the full marketplace deal and the live chat over WebSocket), and that the Alembic migrations create exactly the tables in the models. The payment gateways are replaced by fake servers, so the tests run offline and never contact bKash or SSLCommerz.
 
 ## Adding a feature (the usual loop)
 

@@ -1,13 +1,14 @@
-"""Fill the database with sample data for the 5 features, so the pages are not empty in a demo.
+"""Fill the database with sample data for the features, so the pages are not empty in a demo.
 
 Run from the project folder (with .venv active), after `alembic upgrade head`:
-    python -m scripts.seed_demo                 # sample bins, materials, zones, centres, services
+    python -m scripts.seed_demo                 # sample bins, materials, zones, centres, services, plans
     python -m scripts.seed_demo --demo-users    # ...plus one demo account per role (see DEMO_USERS)
 
 Safe to run again: anything that already exists (same name / email) is skipped.
 """
 import sys
 from datetime import date, timedelta
+from decimal import Decimal
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -17,8 +18,11 @@ from app.models import (
     BinType,
     CollectionCentre,
     Collector,
+    MarketplaceListing,
     MaterialCategory,
+    PickupPlan,
     PreparationInstruction,
+    Resident,
     Reward,
     RewardCommitment,
     Role,
@@ -39,6 +43,10 @@ DEMO_USERS = [
     (Role.COLLECTOR, "Karim Mia", "collector2@ecowaste.test", {"vehicle_no": "DHA-KA-14-7788"}),
     (Role.SPONSOR, "Nadia Rahman", "sponsor@ecowaste.test", {"organization_name": "GreenLeaf Superstore",
                                                               "contact_person": "Nadia Rahman"}),
+    (Role.RECYCLER, "Sohel Rana", "recycler@ecowaste.test", {"company_name": "Dhaka Paper & Plastic Recyclers",
+                                                              "trade_license_no": "TL-2026-0420"}),
+    (Role.RESIDENT, "Corner Shop Banani", "shop@ecowaste.test", {"address": "Shop 4, Road 11, Banani, Dhaka",
+                                                                 "resident_type": "business"}),
 ]
 
 BINS = [
@@ -95,6 +103,19 @@ CENTRES = [
      "01700-000003", ["Electronic Waste", "Batteries", "Metal Cans"]),
 ]
 
+# #1 pickup plans: name, frequency, monthly fee (taka), description
+PLANS = [
+    ("Weekly Basic", "weekly", "300.00", "One pickup a week on the day you choose. Good for small households."),
+    ("Twice Weekly", "twice_weekly", "550.00", "Two pickups a week. For larger families and small shops."),
+]
+
+# #2 marketplace sample listings by the demo shop: title, material, kg, asking price per kg, description
+LISTINGS = [
+    ("40 kg of flattened cardboard boxes", "Paper & Cardboard", 40, "12.00",
+     "Delivery boxes from the shop, flattened and kept dry. Bundled with string."),
+    ("15 kg of PET bottles", "Plastic Bottles (PET)", 15, "25.00", "Rinsed water and soft drink bottles, caps on."),
+]
+
 # name, type, phone, email, notes
 SERVICES = [
     ("BulkAway Movers", "bulky", "01800-111111", "hello@bulkaway.test", "Furniture and large appliance removal"),
@@ -138,6 +159,11 @@ def seed_reference_data(db: Session) -> None:
     for name, stype, phone, email, notes in SERVICES:
         if not _by_name(db, SpecialistService, name):
             db.add(SpecialistService(name=name, service_type=stype, contact_phone=phone, email=email, notes=notes))
+
+    for name, frequency, fee, desc in PLANS:
+        if not _by_name(db, PickupPlan, name):
+            db.add(PickupPlan(name=name, frequency=frequency, pickups_per_week=2 if frequency == "twice_weekly" else 1,
+                              monthly_fee=Decimal(fee), description=desc))
     db.commit()
 
 
@@ -163,6 +189,15 @@ def seed_demo_users(db: Session) -> None:
                                                valid_until=date.today() + timedelta(days=90),
                                                note="Quarterly sponsorship")]
         sponsor.rewards.append(reward)
+
+    # The demo shop has bulk recyclables for sale, so the demo recycler has something to buy.
+    shop = db.scalar(select(Resident).where(Resident.email == "shop@ecowaste.test"))
+    if shop and db.scalar(select(MarketplaceListing).where(MarketplaceListing.seller_id == shop.id)) is None:
+        for title, material, kg, price, desc in LISTINGS:
+            category = _by_name(db, MaterialCategory, material)
+            if category:
+                db.add(MarketplaceListing(seller_id=shop.id, category=category, title=title, quantity_kg=kg,
+                                          asking_price=Decimal(price), description=desc, pickup_address=shop.address))
     db.commit()
 
 

@@ -1,0 +1,63 @@
+<!doctype html>
+{# A stand-alone page (no navbar) so it prints cleanly and works as a downloaded file. #}
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Receipt {{ receipt.receipt_no }} · {{ settings.app_name }}</title>
+  <style>
+    body { font-family: "Segoe UI", Arial, sans-serif; color: #1f2933; background: #f4f6f5; margin: 0; padding: 2rem 1rem; }
+    .receipt { max-width: 640px; margin: 0 auto; background: #fff; border: 1px solid #d8dee4; border-radius: 10px; padding: 2rem; }
+    .head { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 3px solid #2e7d4f; padding-bottom: 1rem; margin-bottom: 1.25rem; }
+    .brand { font-size: 1.5rem; font-weight: 700; color: #2e7d4f; }
+    .muted { color: #5f6b76; font-size: .9rem; }
+    table { width: 100%; border-collapse: collapse; }
+    td { padding: .45rem 0; vertical-align: top; border-bottom: 1px solid #eef1f3; }
+    td:first-child { color: #5f6b76; width: 40%; }
+    .total td { font-size: 1.25rem; font-weight: 700; border-bottom: none; padding-top: 1rem; }
+    .paid { display: inline-block; border: 2px solid #2e7d4f; color: #2e7d4f; font-weight: 700; border-radius: 6px; padding: .15rem .6rem; letter-spacing: .05em; }
+    .refund { border-color: #b02a37; color: #b02a37; }
+    .actions { max-width: 640px; margin: 1rem auto 0; display: flex; gap: .5rem; }
+    .actions a, .actions button { font: inherit; padding: .45rem .9rem; border-radius: 6px; border: 1px solid #2e7d4f; background: #fff; color: #2e7d4f; text-decoration: none; cursor: pointer; }
+    .actions .primary { background: #2e7d4f; color: #fff; }
+    @media print { body { background: #fff; padding: 0; } .receipt { border: none; } .actions { display: none; } }
+  </style>
+</head>
+<body>
+<div class="receipt">
+  <div class="head">
+    <div>
+      <div class="brand">♻ {{ settings.app_name }}</div>
+      <div class="muted">Payment receipt</div>
+    </div>
+    <div style="text-align: right">
+      <div><strong>{{ receipt.receipt_no }}</strong></div>
+      <div class="muted">{{ receipt.issued_at.strftime("%d %b %Y, %H:%M") }}</div>
+      <div style="margin-top: .5rem">
+        {% if payment.status == "refund_due" %}<span class="paid refund">REFUND DUE</span>{% else %}<span class="paid">PAID</span>{% endif %}
+      </div>
+    </div>
+  </div>
+  <table>
+    <tr><td>Paid by</td><td>{{ payment.payer.name }}<br><span class="muted">{{ payment.payer.email }}</span></td></tr>
+    {% if payee_id %}<tr><td>Paid to</td><td>{{ payment.pickup.offer.listing.seller.name }} (seller)</td></tr>{% endif %}
+    <tr><td>For</td><td>{{ payment.description }}</td></tr>
+    {% if payment.kind == "marketplace" %}
+      <tr><td>Weight × price</td><td>{{ "%g"|format(payment.billed_weight_kg) }} kg × {{ payment.pickup.offer.offered_price_per_kg|taka }}/kg</td></tr>
+    {% endif %}
+    <tr><td>Method</td><td>{{ payment.method_label }} (sandbox)</td></tr>
+    <tr><td>Transaction ID</td><td>{{ payment.transaction_id }}</td></tr>
+    {% if payment.gateway_ref %}<tr><td>Gateway reference</td><td>{{ payment.gateway_ref }}</td></tr>{% endif %}
+    <tr class="total"><td>Total paid</td><td>{{ receipt.amount|taka }}</td></tr>
+  </table>
+  <p class="muted" style="margin-top: 1.5rem">Test transaction made through a payment sandbox: no real money was moved.</p>
+</div>
+{% if not download %}
+  <div class="actions">
+    <button class="primary" type="button" onclick="window.print()">Print / save as PDF</button>
+    <a href="/payments/receipts/{{ receipt.receipt_no }}?download=1">Download</a>
+    <a href="/payments/{{ payment.id }}">Back</a>
+  </div>
+{% endif %}
+</body>
+</html>

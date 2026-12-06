@@ -80,7 +80,12 @@
 {% macro status_badge(status) -%}
   {% set colours = {"pending": "warning", "approved": "success", "rejected": "danger", "cancelled": "secondary",
                     "active": "success", "paused": "warning", "expired": "secondary",
-                    "valid": "success", "upcoming": "info", "available": "success", "busy": "warning", "on_leave": "secondary"} %}
+                    "valid": "success", "upcoming": "info", "available": "success", "busy": "warning", "on_leave": "secondary",
+                    "awaiting_payment": "warning", "scheduled": "info", "skipped": "secondary", "completed": "success",
+                    "paid": "success", "failed": "danger", "refund_due": "danger",
+                    "open": "success", "reserved": "info", "sold": "dark", "closed": "secondary",
+                    "accepted": "success", "withdrawn": "secondary",
+                    "weight_recorded": "info", "weight_confirmed": "primary"} %}
   <span class="badge text-bg-{{ colours.get(status, 'secondary') }}">{{ status|replace('_', ' ')|capitalize }}</span>
 {%- endmacro %}
 
@@ -93,4 +98,19 @@
     </div>
     {{ caller() if caller else '' }}
   </div>
+{%- endmacro %}
+
+{# Payment method choice + Pay button. methods = list of (value, label) from payment_service.method_choices() #}
+{% macro pay_form(action, amount, methods, button="Pay", id="pay") -%}
+  <form method="post" action="{{ action }}" class="pay-form">
+    <div class="d-flex flex-wrap gap-3 mb-2">
+      {% for value, label in methods %}
+        <div class="form-check">
+          <input class="form-check-input" type="radio" name="method" id="{{ id }}-{{ value }}" value="{{ value }}" {% if loop.first %}checked{% endif %}>
+          <label class="form-check-label" for="{{ id }}-{{ value }}">{{ label }}</label>
+        </div>
+      {% endfor %}
+    </div>
+    <button class="btn btn-eco" type="submit"><i class="bi bi-credit-card"></i> {{ button }} {{ amount|taka }}</button>
+  </form>
 {%- endmacro %}

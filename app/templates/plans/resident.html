@@ -1,0 +1,201 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_header, status_badge, post_button, pay_form %}
+{% block title %}My Pickup Plan{% endblock %}
+
+{% macro day_checks(prefix, selected=[]) -%}
+  <div class="d-flex flex-wrap gap-2">
+    {% for key, label in weekdays.items() %}
+      <input class="btn-check" type="checkbox" name="days" value="{{ key }}" id="{{ prefix }}-{{ key }}" autocomplete="off" {% if key in selected %}checked{% endif %}>
+      <label class="btn btn-outline-secondary btn-sm" for="{{ prefix }}-{{ key }}">{{ label[:3] }}</label>
+    {% endfor %}
+  </div>
+{%- endmacro %}
+
+{% block content %}
+{% call page_header("My Pickup Plan", "calendar-check", "Regular waste collection, paid monthly online. Extra pickups are paid one by one.") %}
+  <a class="btn btn-outline-secondary btn-sm" href="/payments"><i class="bi bi-receipt"></i> Payments &amp; receipts</a>
+{% endcall %}
+
+{% if not subscription %}
+  {# ---------- Choose a plan ---------- #}
+  <h2 class="h5">Choose a plan</h2>
+  <div class="row g-3 mb-4">
+    {% for p in plans %}
+      <div class="col-12 col-md-6 col-lg-4">
+        <div class="card h-100">
+          <div class="card-body d-flex flex-column">
+            <h3 class="h6 mb-1">{{ p.name }}</h3>
+            <div class="fs-4 fw-semibold text-eco">{{ p.monthly_fee|taka }} <span class="fs-6 text-body-secondary fw-normal">/ month</span></div>
+            <div class="small mb-2"><i class="bi bi-truck"></i> {{ p.frequency_label }} ({{ p.pickups_per_week }} pickup{{ "s" if p.pickups_per_week > 1 }} a week)</div>
+            {% if p.description %}<p class="small text-body-secondary">{{ p.description }}</p>{% endif %}
+            <form method="post" action="/plans/subscribe" class="mt-auto">
+              <input type="hidden" name="plan_id" value="{{ p.id }}">
+              <div class="small mb-1">Pick {{ p.pickups_per_week }} pickup day{{ "s" if p.pickups_per_week > 1 }}:</div>
+              {{ day_checks("plan" ~ p.id) }}
+              <button class="btn btn-eco w-100 mt-3" type="submit">Choose {{ p.name }}</button>
+            </form>
+          </div>
+        </div>
+      </div>
+    {% else %}
+      <div class="col-12 text-body-secondary">No plans are available yet. Please check back later.</div>
+    {% endfor %}
+  </div>
+{% else %}
+  {# ---------- Current subscription ---------- #}
+  {% set s = subscription %}
+  <div class="row g-4 mb-4">
+    <div class="col-12 col-lg-7">
+      <div class="card h-100">
+        <div class="card-body">
+          <div class="d-flex align-items-start gap-2 mb-2">
+            <h2 class="h5 mb-0 me-auto">{{ s.plan.name }}</h2>
+            {{ status_badge(s.status) }}
+          </div>
+          <dl class="row mb-0">
+            <dt class="col-5">Monthly fee</dt><dd class="col-7">{{ s.plan.monthly_fee|taka }}</dd>
+            <dt class="col-5">Pickups</dt><dd class="col-7">{{ s.plan.frequency_label }}: {{ s.days_label }}</dd>
+            {% if s.status != "pending" %}
+              <dt class="col-5">Next payment due</dt><dd class="col-7">{{ s.next_due_date.strftime("%d %b %Y") }}</dd>
+              <dt class="col-5">Grace period ends</dt><dd class="col-7">{{ s.grace_until.strftime("%d %b %Y") }} <span class="small text-body-secondary">({{ s.grace_period_days }} days)</span></dd>
+            {% endif %}
+            <dt class="col-5">Member since</dt><dd class="col-7">{{ s.start_date.strftime("%d %b %Y") }}</dd>
+          </dl>
+        </div>
+      </div>
+    </div>
+    <div class="col-12 col-lg-5">
+      <div class="card h-100 {% if s.status == 'paused' %}border-danger{% elif s.status == 'pending' %}border-warning{% endif %}">
+        <div class="card-body">
+          {% if s.status == "pending" %}
+            <h2 class="h6"><i class="bi bi-hourglass-split text-warning"></i> Pay the first month to start</h2>
+            <p class="small">Your pickups start as soon as the first payment goes through. The month is counted from the day you pay.</p>
+          {% elif s.status == "paused" %}
+            <h2 class="h6 text-danger"><i class="bi bi-pause-circle"></i> Pickups paused</h2>
+            <p class="small">The fee due on {{ s.next_due_date.strftime("%d %b %Y") }} was not paid within the {{ s.grace_period_days }}-day grace period,
+              so your scheduled pickups are paused. Pay now to resume them; the new month starts today.</p>
+          {% elif today() > s.next_due_date %}
+            <h2 class="h6 text-warning-emphasis"><i class="bi bi-exclamation-triangle"></i> Payment overdue</h2>
+            <p class="small">Pay by {{ s.grace_until.strftime("%d %b %Y") }} or your pickups will be paused.</p>
+          {% elif can_pay %}
+            <h2 class="h6"><i class="bi bi-calendar-event"></i> Next month's fee is due soon</h2>
+            <p class="small">Paying now extends your plan from {{ s.next_due_date.strftime("%d %b %Y") }}.</p>
+          {% else %}
+            <h2 class="h6 text-success"><i class="bi bi-check-circle"></i> All paid</h2>
+            <p class="small mb-0">You can pay the next month from 7 days before {{ s.next_due_date.strftime("%d %b %Y") }}.</p>
+          {% endif %}
+          {% if can_pay %}{{ pay_form("/plans/pay", s.plan.monthly_fee, methods, "Pay", "fee") }}{% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <details class="mb-4">
+    <summary class="mb-2">Change plan or pickup days, or cancel</summary>
+    <div class="card card-body">
+      <form method="post" action="/plans/change" class="row g-2 align-items-end">
+        <div class="col-12 col-md-4">
+          <label class="form-label small" for="change-plan">Plan</label>
+          <select class="form-select" id="change-plan" name="plan_id">
+            {% for p in plans %}<option value="{{ p.id }}" {% if p.id == s.plan_id %}selected{% endif %}>{{ p.name }} · {{ p.monthly_fee|taka }} ({{ p.pickups_per_week }}/week)</option>{% endfor %}
+          </select>
+        </div>
+        <div class="col-12 col-md-6">
+          <div class="form-label small">Pickup days</div>
+          {{ day_checks("change", s.days) }}
+        </div>
+        <div class="col-12 col-md-2 d-grid"><button class="btn btn-outline-secondary" type="submit">Save</button></div>
+      </form>
+      <div class="form-text">A new fee applies from your next payment. Upcoming plan pickups move to the new days.</div>
+      <hr>
+      {{ post_button("/plans/cancel", "Cancel my plan", icon="x-circle", confirm="Cancel your pickup plan? Upcoming plan pickups will be removed.") }}
+    </div>
+  </details>
+{% endif %}
+
+{# ---------- Upcoming pickups ---------- #}
+<h2 class="h5" id="pickups">Upcoming pickups</h2>
+<div class="table-responsive mb-4">
+  <table class="table align-middle">
+    <thead><tr><th>Date</th><th>Type</th><th>Address</th><th>Status</th><th></th></tr></thead>
+    <tbody>
+      {% for b in pickups %}
+        <tr>
+          <td class="text-nowrap">{{ b.scheduled_date.strftime("%a %d %b %Y") }}</td>
+          <td>{{ b.type_label }}{% if b.notes %}<div class="small text-body-secondary">{{ b.notes }}</div>{% endif %}</td>
+          <td class="small">{{ b.address }}</td>
+          <td>{{ status_badge(b.status) }}</td>
+          <td class="text-end text-nowrap">
+            {% if b.status == "awaiting_payment" %}
+              <button class="btn btn-sm btn-eco" type="button" data-bs-toggle="collapse" data-bs-target="#pay-booking-{{ b.id }}"
+                      aria-expanded="false" aria-controls="pay-booking-{{ b.id }}">Pay {{ fees[b.pickup_type]|taka }}</button>
+              {{ post_button("/plans/pickups/" ~ b.id ~ "/cancel", "Cancel", confirm="Cancel this pickup?") }}
+            {% elif b.paid_payment and b.paid_payment.receipt %}
+              <a class="btn btn-sm btn-outline-secondary" href="/payments/receipts/{{ b.paid_payment.receipt.receipt_no }}">Receipt</a>
+            {% endif %}
+          </td>
+        </tr>
+        {% if b.status == "awaiting_payment" %}
+          <tr class="collapse" id="pay-booking-{{ b.id }}">
+            <td colspan="5" class="bg-body-tertiary">
+              <div class="small text-body-secondary mb-2">Pay for the {{ b.type_label|lower }} on {{ b.scheduled_date.strftime("%d %b") }}. The booking is confirmed once the payment goes through.</div>
+              {{ pay_form("/plans/pickups/" ~ b.id ~ "/pay", fees[b.pickup_type], methods, "Pay", "booking" ~ b.id) }}
+            </td>
+          </tr>
+        {% endif %}
+      {% else %}
+        <tr><td colspan="5" class="text-body-secondary">No upcoming pickups.{% if subscription and subscription.status == "pending" %} They appear here after your first payment.{% endif %}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+{# ---------- Book an extra / special pickup ---------- #}
+<div class="card mb-4">
+  <div class="card-body">
+    <h2 class="h5">Book an extra pickup</h2>
+    <p class="small text-body-secondary">For waste outside your plan days. Each one is paid on its own; the booking is confirmed once paid.
+      For bulky, electronic or hazardous items use <a href="/special-items">Special Items</a> instead.</p>
+    <form method="post" action="/plans/pickups" class="row g-3">
+      <div class="col-12 col-md-4">
+        <div class="form-label">Type</div>
+        <div class="form-check">
+          <input class="form-check-input" type="radio" name="pickup_type" id="type-extra" value="extra" checked>
+          <label class="form-check-label" for="type-extra">Extra pickup · {{ fees.extra|taka }}</label>
+        </div>
+        <div class="form-check">
+          <input class="form-check-input" type="radio" name="pickup_type" id="type-special" value="special">
+          <label class="form-check-label" for="type-special">Special (large load) · {{ fees.special|taka }}</label>
+        </div>
+      </div>
+      <div class="col-12 col-md-3">
+        <label class="form-label" for="scheduled_date">Date</label>
+        <input class="form-control" type="date" id="scheduled_date" name="scheduled_date" required
+               min="{{ min_date.isoformat() }}" max="{{ max_date.isoformat() }}">
+      </div>
+      <div class="col-12 col-md-5">
+        <label class="form-label" for="address">Pickup address</label>
+        <input class="form-control" id="address" name="address" value="{{ booking_form.address or '' }}" required maxlength="255">
+      </div>
+      <div class="col-12 col-md-9">
+        <label class="form-label" for="notes">Notes <span class="text-body-secondary small">(optional)</span></label>
+        <input class="form-control" id="notes" name="notes" maxlength="255" placeholder="e.g. 6 bags of garden waste at the gate">
+      </div>
+      <div class="col-12 col-md-3 d-grid align-self-end"><button class="btn btn-eco" type="submit"><i class="bi bi-plus-lg"></i> Book</button></div>
+    </form>
+  </div>
+</div>
+
+{% if subscription and subscription.payments %}
+  <h2 class="h5">Plan payments</h2>
+  <ul class="list-group mb-4">
+    {% for p in subscription.payments|reverse %}
+      <li class="list-group-item d-flex flex-wrap align-items-center gap-2">
+        <span class="me-auto">{{ p.amount|taka }} via {{ p.method_label }}{% if p.billing_month %} <span class="small text-body-secondary">· {{ p.period_label }}</span>{% endif %}</span>
+        {{ status_badge(p.status) }}
+        {% if p.receipt %}<a class="btn btn-sm btn-outline-secondary" href="/payments/receipts/{{ p.receipt.receipt_no }}">Receipt</a>{% endif %}
+      </li>
+    {% endfor %}
+  </ul>
+{% endif %}
+{% endblock %}

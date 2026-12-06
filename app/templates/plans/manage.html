@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_header, input, textarea, checkbox, select, error_alert, post_button, active_badge %}
+{% block title %}Manage plans{% endblock %}
+{% block content %}
+<nav aria-label="breadcrumb"><ol class="breadcrumb small">
+  <li class="breadcrumb-item"><a href="/plans">Pickup Plans</a></li>
+  <li class="breadcrumb-item active" aria-current="page">Manage plans</li>
+</ol></nav>
+{% call page_header("Manage pickup plans", "sliders") %}{% endcall %}
+
+<div class="row g-4">
+  <div class="col-12 col-lg-7">
+    <div class="table-responsive">
+      <table class="table align-middle">
+        <thead><tr><th>Plan</th><th>Frequency</th><th>Fee / month</th><th>Subscribers</th><th></th></tr></thead>
+        <tbody>
+          {% for p in plans %}
+            <tr {% if plan and plan.id == p.id %}class="table-active"{% endif %}>
+              <td>{{ p.name }} {% if not p.is_active %}{{ active_badge(false) }}{% endif %}
+                {% if p.description %}<div class="small text-body-secondary">{{ p.description }}</div>{% endif %}</td>
+              <td class="small">{{ p.frequency_label }}</td>
+              <td>{{ p.monthly_fee|taka }}</td>
+              <td>{{ p.subscriptions|length }}</td>
+              <td class="text-end text-nowrap">
+                <a class="btn btn-sm btn-outline-secondary" href="/plans/manage/{{ p.id }}/edit"><i class="bi bi-pencil"></i></a>
+                {{ post_button("/plans/manage/" ~ p.id ~ "/delete", "", icon="trash", confirm="Delete plan " ~ p.name ~ "?") }}
+              </td>
+            </tr>
+          {% else %}
+            <tr><td colspan="5" class="text-body-secondary">No plans yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <div class="col-12 col-lg-5">
+    <div class="card">
+      <div class="card-body">
+        <h2 class="h6">{% if plan %}Edit {{ plan.name }}{% else %}Add a plan{% endif %}</h2>
+        {{ error_alert(error) }}
+        <form method="post" action="{{ '/plans/manage/' ~ plan.id ~ '/edit' if plan else '/plans/manage' }}">
+          <div class="mb-3">{{ input("name", "Plan name", form, required=True, attrs='maxlength="80"') }}</div>
+          <div class="mb-3">{{ select("frequency", "Frequency", form, frequency_options) }}</div>
+          <div class="mb-3">{{ input("monthly_fee", "Monthly fee (৳)", form, type="number", required=True, attrs='min="10" max="100000" step="0.01"', help="At least ৳10, the gateways' minimum.") }}</div>
+          <div class="mb-3">{{ textarea("description", "Description", form, rows=2) }}</div>
+          <div class="mb-3">{{ checkbox("is_active", "Active (residents can choose it)", form) }}</div>
+          <button class="btn btn-eco" type="submit">{% if plan %}Save changes{% else %}Add plan{% endif %}</button>
+          {% if plan %}<a class="btn btn-link" href="/plans/manage">Cancel</a>{% endif %}
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

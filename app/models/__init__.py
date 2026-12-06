@@ -25,6 +25,33 @@ from app.models.special_item import (                                           
     SpecialistService,
     SpecialItemRequest,
 )
+from app.models.plan import (                                                              # #1  Neha
+    BookingStatus,
+    PickupBooking,
+    PickupPlan,
+    PickupType,
+    PlanFrequency,
+    Subscription,
+    SubscriptionStatus,
+)
+from app.models.marketplace import (                                                       # #2  Neha
+    ListingStatus,
+    MarketPickupStatus,
+    MarketplaceListing,
+    MarketplacePickup,
+    OfferStatus,
+    PurchaseOffer,
+)
+from app.models.chat import ChatMessage, ChatRoom, NegotiationChat                         # #2  Neha
+from app.models.payment import (                                                           # #1, #2 Neha
+    MarketplacePayment,
+    Payment,
+    PaymentMethod,
+    PaymentStatus,
+    PickupPayment,
+    Receipt,
+    SubscriptionPayment,
+)
 
 __all__ = [
     "Base", "Role", "ROLE_MODELS", "User", "Resident", "Collector", "CentreStaff",
@@ -34,4 +61,10 @@ __all__ = [
     "CollectionCentre", "centre_materials",
     "Reward", "RewardCommitment", "RewardStatus",
     "ItemType", "RequestStatus", "SpecialistService", "SpecialItemRequest",
+    "BookingStatus", "PickupBooking", "PickupPlan", "PickupType", "PlanFrequency", "Subscription",
+    "SubscriptionStatus",
+    "ListingStatus", "MarketPickupStatus", "MarketplaceListing", "MarketplacePickup", "OfferStatus", "PurchaseOffer",
+    "ChatMessage", "ChatRoom", "NegotiationChat",
+    "MarketplacePayment", "Payment", "PaymentMethod", "PaymentStatus", "PickupPayment", "Receipt",
+    "SubscriptionPayment",
 ]

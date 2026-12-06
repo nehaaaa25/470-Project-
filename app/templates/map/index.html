@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_header %}
+{% block title %}Recycling Centre Map{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css"
+      integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="anonymous">
+{% endblock %}
+{% block content %}
+
+{% call page_header("Nearby Recycling Centres", "map", "Find a centre that takes your materials. Tick materials to see only centres that accept all of them.") %}
+  <a class="btn btn-outline-secondary btn-sm" href="/centres"><i class="bi bi-list-ul"></i> List view</a>
+{% endcall %}
+
+<form method="get" action="/map" id="map-filter" class="card card-body mb-3">
+  <div class="row g-3">
+    <div class="col-12 col-lg-8">
+      <div class="form-label small mb-1">Accepts these materials</div>
+      <div class="d-flex flex-wrap gap-2">
+        {% for m in materials %}
+          <input class="btn-check" type="checkbox" name="material" value="{{ m.id }}" id="mat-{{ m.id }}" autocomplete="off"
+                 {% if m.id in material_ids %}checked{% endif %}>
+          <label class="btn btn-outline-success btn-sm" for="mat-{{ m.id }}">{{ m.name }}</label>
+        {% endfor %}
+      </div>
+    </div>
+    <div class="col-12 col-lg-4">
+      <label class="form-label small mb-1" for="q">Name or area</label>
+      <div class="input-group">
+        <input class="form-control" id="q" name="q" value="{{ q }}" placeholder="e.g. Gulshan">
+        <button class="btn btn-eco" type="submit"><i class="bi bi-funnel"></i> Filter</button>
+      </div>
+      {% if material_ids or q %}<a class="small" href="/map">Clear filters</a>{% endif %}
+    </div>
+    <div class="col-12 d-flex flex-wrap align-items-center gap-2">
+      <button class="btn btn-outline-primary btn-sm" type="button" id="locate-btn"><i class="bi bi-crosshair"></i> Use my location</button>
+      <label class="small" for="radius">Within</label>
+      <select class="form-select form-select-sm w-auto" id="radius" disabled>
+        <option value="">any distance</option>
+        <option value="2">2 km</option>
+        <option value="5">5 km</option>
+        <option value="10">10 km</option>
+        <option value="25">25 km</option>
+      </select>
+      <span class="small text-body-secondary" id="locate-status">Your location stays in your browser; it is only used to sort by distance.</span>
+    </div>
+  </div>
+</form>
+
+<div class="row g-3">
+  <div class="col-12 col-lg-8">
+    <div id="centre-map" role="region" aria-label="Map of recycling centres"></div>
+  </div>
+  <div class="col-12 col-lg-4">
+    <div class="d-flex align-items-baseline mb-2">
+      <h2 class="h6 mb-0 me-auto">{{ centres|length }} centre{{ "" if centres|length == 1 else "s" }}</h2>
+      <span class="small text-body-secondary" id="shown-count"></span>
+    </div>
+    <div class="list-group map-list" id="centre-list">
+      {% for c in centres %}
+        <a class="list-group-item list-group-item-action" href="/centres/{{ c.id }}" data-centre-id="{{ c.id }}"
+           {% if c.latitude is not none %}data-lat="{{ c.latitude }}" data-lng="{{ c.longitude }}"{% endif %}>
+          <div class="d-flex">
+            <strong class="me-auto">{{ c.name }}</strong>
+            <span class="small text-body-secondary distance"></span>
+          </div>
+          <div class="small text-body-secondary">{{ c.address }}</div>
+          <div class="small"><i class="bi bi-clock"></i> {{ c.opening_hours }}</div>
+          <div class="mt-1">{% for m in c.materials %}<span class="badge rounded-pill text-bg-light border me-1">{{ m.name }}</span>{% endfor %}</div>
+          {% if c.latitude is none %}<div class="small text-warning-emphasis mt-1"><i class="bi bi-geo"></i> No map location yet</div>{% endif %}
+        </a>
+      {% else %}
+        <div class="list-group-item text-body-secondary">
+          {% if material_ids or q %}No centre matches these filters. Try fewer materials.{% else %}No centres registered yet.{% endif %}
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+<script id="centre-data" type="application/json">{{ mapped|tojson }}</script>
+{% endblock %}
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"
+        integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="anonymous"></script>
+<script src="{{ url_for('static', path='js/centre_map.js') }}"></script>
+{% endblock %}

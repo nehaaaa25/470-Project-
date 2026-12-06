@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_header, status_badge %}
+{% block title %}Payments{% endblock %}
+{% block content %}
+{% call page_header("All payments" if staff else "My payments & receipts", "receipt",
+                    "Every online payment through the bKash / SSLCommerz sandboxes." if staff else "Payments you made or received, with their receipts.") %}{% endcall %}
+
+{% if staff %}
+  <ul class="nav nav-pills mb-3 small">
+    <li class="nav-item"><a class="nav-link {% if not status %}active{% endif %}" href="/payments">All</a></li>
+    {% for s in statuses %}
+      <li class="nav-item"><a class="nav-link {% if status == s.value %}active{% endif %}" href="/payments?status={{ s.value }}">{{ s.value|replace('_', ' ')|capitalize }}</a></li>
+    {% endfor %}
+  </ul>
+{% endif %}
+
+<div class="table-responsive">
+  <table class="table align-middle">
+    <thead><tr><th>#</th><th>For</th>{% if staff %}<th>Payer</th>{% endif %}<th>Amount</th><th>Method</th><th>Date</th><th>Status</th><th></th></tr></thead>
+    <tbody>
+      {% for p in payments %}
+        <tr>
+          <td>{{ p.id }}</td>
+          <td>{{ p.description }}
+            {% if not staff and p.payer_id != current_user.id %}<span class="badge text-bg-light border">received</span>{% endif %}</td>
+          {% if staff %}<td class="small">{{ p.payer.name }}</td>{% endif %}
+          <td class="text-nowrap">{{ p.amount|taka }}</td>
+          <td class="small">{{ p.method_label }}</td>
+          <td class="small text-nowrap">{{ (p.paid_at or p.created_at).strftime("%d %b %Y") if (p.paid_at or p.created_at) else "" }}</td>
+          <td>{{ status_badge(p.status) }}</td>
+          <td class="text-end text-nowrap">
+            {% if p.receipt %}<a class="btn btn-sm btn-outline-secondary" href="/payments/receipts/{{ p.receipt.receipt_no }}">Receipt</a>{% endif %}
+            <a class="btn btn-sm btn-link" href="/payments/{{ p.id }}">Details</a>
+          </td>
+        </tr>
+      {% else %}
+        <tr><td colspan="8" class="text-body-secondary">No payments{% if status %} with status “{{ status|replace('_', ' ') }}”{% endif %} yet.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

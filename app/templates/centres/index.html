@@ -3,6 +3,7 @@
 {% block title %}Collection Centres{% endblock %}
 {% block content %}
 {% call page_header("Collection Centres", "building", "Where to take your sorted waste: accepted materials, capacity and opening hours.") %}
+  <a class="btn btn-outline-secondary btn-sm" href="/map"><i class="bi bi-map"></i> Map view</a>
   {% if has_role(current_user, 'administrator') %}
     <a class="btn btn-eco btn-sm" href="/centres/new"><i class="bi bi-plus-lg"></i> Register centre</a>
   {% endif %}

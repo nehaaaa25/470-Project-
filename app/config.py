@@ -1,4 +1,5 @@
 """App settings, read from the .env file in the project root."""
+from decimal import Decimal
 from functools import lru_cache
 from pathlib import Path
 
@@ -24,6 +25,21 @@ class Settings(BaseSettings):
     # AI waste scanner (Google Gemini, free tier). Get a key at https://aistudio.google.com/apikey
     gemini_api_key: str = ""
     gemini_model: str = "gemini-3.5-flash-lite"
+
+    # Online payments (#1 pickup plans, #2 marketplace). Only the gateways' SANDBOX (test) systems are used.
+    # Leave these empty to use EcoWaste's built-in test gateway instead (no account needed, no real money).
+    sslcommerz_store_id: str = ""  # free sandbox store: https://developer.sslcommerz.com/registration/
+    sslcommerz_store_password: str = ""
+    bkash_username: str = ""  # bKash tokenized checkout sandbox credentials from bKash
+    bkash_password: str = ""
+    bkash_app_key: str = ""
+    bkash_app_secret: str = ""
+    # Address the payment gateway sends the browser back to. Empty = the address used in the browser.
+    public_base_url: str = ""
+
+    # #1 one-off pickups are paid individually (taka).
+    extra_pickup_fee: Decimal = Decimal("150.00")
+    special_pickup_fee: Decimal = Decimal("400.00")
 
     # Optional full override, e.g. "sqlite:///test.db" for quick tests.
     database_url: str | None = None
