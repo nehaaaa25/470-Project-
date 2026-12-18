@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_header, status_badge %}
+{% block title %}Missed Pickup Complaints{% endblock %}
+{% block content %}
+{% if reviewer %}
+  {% call page_header("Missed Pickup Complaints", "exclamation-circle", "Review resident complaints, offer replacement pickup slots, or record resolutions.") %}{% endcall %}
+{% else %}
+  {% call page_header("My Missed Pickup Complaints", "exclamation-circle", "Report a missed waste collection linked to your booking and track replacement slots.") %}
+    <a class="btn btn-eco btn-sm" href="/complaints/new"><i class="bi bi-plus-lg"></i> File a complaint</a>
+  {% endcall %}
+{% endif %}
+
+<ul class="nav nav-pills mb-3 small">
+  <li class="nav-item"><a class="nav-link {% if not status %}active{% endif %}" href="/complaints">All
+    <span class="badge text-bg-light">{{ counts.values()|sum }}</span></a></li>
+  {% for s in ["pending", "slot_offered", "resolved", "rejected", "cancelled"] %}
+    <li class="nav-item"><a class="nav-link {% if status == s %}active{% endif %}" href="/complaints?status={{ s }}">{{ s|replace('_', ' ')|capitalize }}
+      <span class="badge text-bg-light">{{ counts[s] }}</span></a></li>
+  {% endfor %}
+</ul>
+
+<div class="table-responsive">
+  <table class="table align-middle">
+    <thead>
+      <tr>
+        <th>#</th>
+        <th>Original pickup</th>
+        <th>Complaint</th>
+        {% if reviewer %}<th>Resident</th>{% endif %}
+        <th>Submitted</th>
+        <th>Status</th>
+        <th>New slot / Outcome</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for c in complaints %}
+        <tr>
+          <td>{{ c.id }}</td>
+          <td class="small">
+            <div class="fw-semibold">#{{ c.booking_id }} · {{ c.booking.scheduled_date.strftime("%d %b %Y") }}</div>
+            <div class="text-body-secondary">{{ c.booking.type_label }}</div>
+          </td>
+          <td>
+            <div class="small text-truncate" style="max-width: 20rem">{{ c.description }}</div>
+          </td>
+          {% if reviewer %}<td class="small">{{ c.resident.name }}</td>{% endif %}
+          <td class="small text-nowrap">{{ c.submitted_at.strftime("%d %b %Y") if c.submitted_at else "" }}</td>
+          <td>{{ status_badge(c.status) }}</td>
+          <td class="small">
+            {% if c.has_offered_slot and c.offered_date %}
+              <span class="text-primary fw-semibold">{{ c.offered_date.strftime("%d %b %Y") }}</span>
+              <div class="text-body-secondary">{{ c.offered_slot_label }}</div>
+            {% elif c.replacement_booking %}
+              <span class="text-success fw-semibold">Rebooked #{{ c.replacement_booking.id }}</span>
+              <div class="text-body-secondary">{{ c.replacement_booking.scheduled_date.strftime("%d %b %Y") }}</div>
+            {% elif c.resolution_note %}
+              <span class="text-body-secondary text-truncate d-inline-block" style="max-width: 14rem">{{ c.resolution_note }}</span>
+            {% else %}
+              —
+            {% endif %}
+          </td>
+          <td class="text-end">
+            <a class="btn btn-sm {{ 'btn-eco' if (reviewer and c.is_open) or (not reviewer and c.has_offered_slot) else 'btn-outline-secondary' }}"
+               href="/complaints/{{ c.id }}">
+              {% if reviewer and c.is_open %}Review{% elif not reviewer and c.has_offered_slot %}Respond{% else %}View{% endif %}
+            </a>
+          </td>
+        </tr>
+      {% else %}
+        <tr><td colspan="{{ 8 if reviewer else 7 }}" class="text-body-secondary">
+          No complaints{% if status %} with status “{{ status|replace('_', ' ') }}”{% endif %}.
+          {% if not reviewer and not status %}<a href="/complaints/new">Report a missed pickup</a>.{% endif %}
+        </td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

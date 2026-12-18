@@ -5,9 +5,11 @@ from sqlalchemy import func, select, text
 from app.dependencies import DbSession, LoggedInUser
 from app.models import (
     CollectionCentre,
+    ComplaintStatus,
     DisputeStatus,
     ListingStatus,
     MarketplaceListing,
+    MissedPickupComplaint,
     OfferStatus,
     PointsDispute,
     PurchaseOffer,
@@ -50,6 +52,9 @@ def _stats(db, user) -> list[dict]:
             {"label": "Pending special requests",
              "value": _count(db, SpecialItemRequest, SpecialItemRequest.status == "pending"),
              "url": "/special-items?status=pending"},
+            {"label": "Pending complaints",
+             "value": _count(db, MissedPickupComplaint, MissedPickupComplaint.status == ComplaintStatus.PENDING),
+             "url": "/complaints?status=pending"},
         ]
         stats.append({"label": "Paused (unpaid) plans",
                       "value": _count(db, Subscription, Subscription.status == SubscriptionStatus.PAUSED),
@@ -74,6 +79,10 @@ def _stats(db, user) -> list[dict]:
             {"label": "Eco-points (issued)", "value": wallet.issued_balance, "url": "/wallet"},
             {"label": "Pending requests", "value": counts["pending"], "url": "/special-items?status=pending"},
             {"label": "Approved requests", "value": counts["approved"], "url": "/special-items?status=approved"},
+            {"label": "Open complaints",
+             "value": _count(db, MissedPickupComplaint, MissedPickupComplaint.resident_id == user.id,
+                             MissedPickupComplaint.status.in_([ComplaintStatus.PENDING, ComplaintStatus.SLOT_OFFERED])),
+             "url": "/complaints"},
             {"label": "Open listings", "value": _count(db, MarketplaceListing, MarketplaceListing.seller_id == user.id,
                                                         MarketplaceListing.status == ListingStatus.OPEN),
              "url": "/marketplace"},

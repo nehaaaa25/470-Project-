@@ -133,6 +133,9 @@
             {% elif b.paid_payment and b.paid_payment.receipt %}
               <a class="btn btn-sm btn-outline-secondary" href="/payments/receipts/{{ b.paid_payment.receipt.receipt_no }}">Receipt</a>
             {% endif %}
+            {% if b.status == "scheduled" and b.scheduled_date <= today() %}
+              <a class="btn btn-sm btn-outline-warning" href="/complaints/new?booking_id={{ b.id }}">Report missed</a>
+            {% endif %}
           </td>
         </tr>
         {% if b.status == "awaiting_payment" %}
