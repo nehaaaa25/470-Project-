@@ -52,6 +52,15 @@ from app.models.payment import (                                                
     Receipt,
     SubscriptionPayment,
 )
+from app.models.wallet import (                                                            # #19 Rifa
+    AuditLog,
+    DisputeStatus,
+    EcoPointsWallet,
+    PointsDispute,
+    PointsEntry,
+    PointsEntryStatus,
+    PointsEntryType,
+)
 
 __all__ = [
     "Base", "Role", "ROLE_MODELS", "User", "Resident", "Collector", "CentreStaff",
@@ -67,4 +76,6 @@ __all__ = [
     "ChatMessage", "ChatRoom", "NegotiationChat",
     "MarketplacePayment", "Payment", "PaymentMethod", "PaymentStatus", "PickupPayment", "Receipt",
     "SubscriptionPayment",
+    "AuditLog", "DisputeStatus", "EcoPointsWallet", "PointsDispute", "PointsEntry", "PointsEntryStatus",
+    "PointsEntryType",
 ]

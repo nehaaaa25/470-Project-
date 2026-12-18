@@ -44,6 +44,11 @@ FEATURES = [
         "url": "/map", "icon": "map", "roles": None,
         "blurb": "See centres on a map, filter by the materials they accept and find the nearest one.",
     },
+    {
+        "no": 19, "title": "Eco-Points Wallet & Dispute Management", "short": "Eco-Points", "owner": "Rifa",
+        "url": "/wallet", "icon": "wallet2", "roles": ("resident", "administrator"),
+        "blurb": "View pending and officially issued eco-points, dispute incorrect entries and track audit records.",
+    },
 ]
 
 

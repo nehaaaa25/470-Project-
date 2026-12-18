@@ -5,9 +5,11 @@ from sqlalchemy import func, select, text
 from app.dependencies import DbSession, LoggedInUser
 from app.models import (
     CollectionCentre,
+    DisputeStatus,
     ListingStatus,
     MarketplaceListing,
     OfferStatus,
+    PointsDispute,
     PurchaseOffer,
     Subscription,
     SubscriptionStatus,
@@ -19,7 +21,7 @@ from app.models import (
     SpecialItemRequest,
     Sponsor,
 )
-from app.services import chat_service, plan_service, special_item_service
+from app.services import chat_service, plan_service, points_service, special_item_service
 from app.services.auth_service import FIELD_LABELS, PROFILE_FIELDS
 from app.templating import render
 
@@ -54,6 +56,9 @@ def _stats(db, user) -> list[dict]:
                       "url": "/plans?status=paused"})
         if role == Role.ADMINISTRATOR:
             stats.append({"label": "Sponsors", "value": _count(db, Sponsor), "url": "/sponsors"})
+            stats.append({"label": "Pending points disputes",
+                          "value": _count(db, PointsDispute, PointsDispute.status == DisputeStatus.PENDING),
+                          "url": "/wallet/disputes?status=pending"})
             stats.append({"label": "Open marketplace listings",
                           "value": _count(db, MarketplaceListing, MarketplaceListing.status == ListingStatus.OPEN),
                           "url": "/marketplace?status=open"})
@@ -62,9 +67,11 @@ def _stats(db, user) -> list[dict]:
         counts = special_item_service.count_by_status(db, resident=user)
         plan_service.sync_resident(db, user)
         subscription = plan_service.current_subscription(db, user)
+        wallet = points_service.get_or_create_wallet(db, user)
         return [
             {"label": "Pickup plan", "value": subscription.status.capitalize() if subscription else "Not yet",
              "url": "/plans"},
+            {"label": "Eco-points (issued)", "value": wallet.issued_balance, "url": "/wallet"},
             {"label": "Pending requests", "value": counts["pending"], "url": "/special-items?status=pending"},
             {"label": "Approved requests", "value": counts["approved"], "url": "/special-items?status=approved"},
             {"label": "Open listings", "value": _count(db, MarketplaceListing, MarketplaceListing.seller_id == user.id,

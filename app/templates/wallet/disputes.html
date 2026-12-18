@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_header, status_badge %}
+{% block title %}Eco-Points Disputes{% endblock %}
+{% block content %}
+{% if reviewer %}
+  {% call page_header("Eco-Points Disputes", "flag", "Review resident disputes and record any points adjustments to the audit log.") %}
+    <a class="btn btn-outline-secondary btn-sm" href="/wallet"><i class="bi bi-wallet2"></i> Wallets</a>
+    <a class="btn btn-outline-secondary btn-sm" href="/wallet/audit-log"><i class="bi bi-journal-text"></i> Audit log</a>
+  {% endcall %}
+{% else %}
+  {% call page_header("My Eco-Points Disputes", "flag", "Report incorrect or missing points on an entry in your wallet.") %}
+    <a class="btn btn-outline-secondary btn-sm" href="/wallet"><i class="bi bi-wallet2"></i> Back to wallet</a>
+    <a class="btn btn-eco btn-sm" href="/wallet/disputes/new"><i class="bi bi-plus-lg"></i> New dispute</a>
+  {% endcall %}
+{% endif %}
+
+<ul class="nav nav-pills mb-3 small">
+  <li class="nav-item"><a class="nav-link {% if not status %}active{% endif %}" href="/wallet/disputes">All
+    <span class="badge text-bg-light">{{ counts.values()|sum }}</span></a></li>
+  {% for s in ["pending", "resolved", "rejected", "cancelled"] %}
+    <li class="nav-item"><a class="nav-link {% if status == s %}active{% endif %}" href="/wallet/disputes?status={{ s }}">{{ s|capitalize }}
+      <span class="badge text-bg-light">{{ counts[s] }}</span></a></li>
+  {% endfor %}
+</ul>
+
+<div class="table-responsive">
+  <table class="table align-middle">
+    <thead>
+      <tr>
+        <th>#</th>
+        <th>Entry</th>
+        {% if reviewer %}<th>Resident</th>{% endif %}
+        <th>Reason</th>
+        <th>Submitted</th>
+        <th>Status</th>
+        <th>Adjustment</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for d in disputes %}
+        <tr>
+          <td>{{ d.id }}</td>
+          <td class="small">
+            <div class="fw-semibold">#{{ d.entry_id }} · {{ "%+d"|format(d.entry.points) }} pts ({{ d.entry.status }})</div>
+            <div class="text-body-secondary text-truncate" style="max-width: 16rem">{{ d.entry.description }}</div>
+          </td>
+          {% if reviewer %}<td class="small">{{ d.resident.name }}</td>{% endif %}
+          <td>
+            <div class="small text-truncate" style="max-width: 18rem">{{ d.reason }}</div>
+            {% if d.expected_points is not none %}
+              <div class="small text-body-secondary">Expected: {{ d.expected_points }} pts</div>
+            {% endif %}
+          </td>
+          <td class="small text-nowrap">{{ d.submitted_at.strftime("%d %b %Y") if d.submitted_at else "" }}</td>
+          <td>{{ status_badge(d.status) }}</td>
+          <td class="small fw-semibold">
+            {% if d.status == "resolved" and d.adjustment_points is not none %}
+              {{ "%+d"|format(d.adjustment_points) }} pts
+            {% else %}
+              —
+            {% endif %}
+          </td>
+          <td class="text-end">
+            <a class="btn btn-sm {{ 'btn-eco' if reviewer and d.is_pending else 'btn-outline-secondary' }}"
+               href="/wallet/disputes/{{ d.id }}">{{ "Review" if reviewer and d.is_pending else "View" }}</a>
+          </td>
+        </tr>
+      {% else %}
+        <tr><td colspan="{{ 8 if reviewer else 7 }}" class="text-body-secondary">
+          No disputes{% if status %} with status “{{ status }}”{% endif %}.
+          {% if not reviewer and not status %}<a href="/wallet/disputes/new">Submit a dispute</a>.{% endif %}
+        </td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}
