@@ -52,6 +52,12 @@ from app.models.payment import (                                                
     Receipt,
     SubscriptionPayment,
 )
+from app.models.complaint import (                                                         # #9  Esha
+    TIME_SLOT_LABELS,
+    TIME_SLOTS,
+    ComplaintStatus,
+    MissedPickupComplaint,
+)
 
 __all__ = [
     "Base", "Role", "ROLE_MODELS", "User", "Resident", "Collector", "CentreStaff",
@@ -67,4 +73,5 @@ __all__ = [
     "ChatMessage", "ChatRoom", "NegotiationChat",
     "MarketplacePayment", "Payment", "PaymentMethod", "PaymentStatus", "PickupPayment", "Receipt",
     "SubscriptionPayment",
+    "ComplaintStatus", "MissedPickupComplaint", "TIME_SLOTS", "TIME_SLOT_LABELS",
 ]

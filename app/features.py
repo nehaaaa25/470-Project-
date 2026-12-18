@@ -44,6 +44,11 @@ FEATURES = [
         "url": "/map", "icon": "map", "roles": None,
         "blurb": "See centres on a map, filter by the materials they accept and find the nearest one.",
     },
+    {
+        "no": 9, "title": "Missed Pickup Complaints", "short": "Complaints", "owner": "Esha",
+        "url": "/complaints", "icon": "exclamation-circle", "roles": ("resident", "manager", "administrator"),
+        "blurb": "Report a missed pickup, track review status and accept a new pickup time slot.",
+    },
 ]
 
 

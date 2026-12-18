@@ -16,11 +16,16 @@ from sqlalchemy.orm import Session
 from app.database import SessionLocal
 from app.models import (
     BinType,
+    BookingStatus,
     CollectionCentre,
+    ComplaintStatus,
     Collector,
     MarketplaceListing,
     MaterialCategory,
+    MissedPickupComplaint,
+    PickupBooking,
     PickupPlan,
+    PickupType,
     PreparationInstruction,
     Resident,
     Reward,
@@ -198,6 +203,27 @@ def seed_demo_users(db: Session) -> None:
             if category:
                 db.add(MarketplaceListing(seller_id=shop.id, category=category, title=title, quantity_kg=kg,
                                           asking_price=Decimal(price), description=desc, pickup_address=shop.address))
+
+    # Give the demo resident sample past bookings and one pending missed-pickup complaint (#9).
+    demo_resident = db.scalar(select(Resident).where(Resident.email == "resident@ecowaste.test"))
+    if demo_resident and db.scalar(select(PickupBooking).where(PickupBooking.resident_id == demo_resident.id)) is None:
+        older_booking = PickupBooking(
+            resident_id=demo_resident.id, pickup_type=PickupType.REGULAR.value,
+            scheduled_date=date.today() - timedelta(days=5), address=demo_resident.address,
+            notes="Weekly household pickup", status=BookingStatus.SCHEDULED.value,
+        )
+        recent_booking = PickupBooking(
+            resident_id=demo_resident.id, pickup_type=PickupType.REGULAR.value,
+            scheduled_date=date.today() - timedelta(days=2), address=demo_resident.address,
+            notes="Weekly household pickup", status=BookingStatus.SCHEDULED.value,
+        )
+        db.add_all([older_booking, recent_booking])
+        db.flush()
+        db.add(MissedPickupComplaint(
+            resident_id=demo_resident.id, booking_id=older_booking.id,
+            description="Sorted bins were placed at the main gate before 8:00 AM, but no truck arrived.",
+            status=ComplaintStatus.PENDING.value,
+        ))
     db.commit()
 
 
