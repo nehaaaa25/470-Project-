@@ -1,0 +1,159 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_header, status_badge, post_button, pay_form %}
+{% block title %}Deal: {{ listing.title }}{% endblock %}
+{% block content %}
+<nav aria-label="breadcrumb"><ol class="breadcrumb small">
+  <li class="breadcrumb-item"><a href="/marketplace">Marketplace</a></li>
+  <li class="breadcrumb-item"><a href="/marketplace/listings/{{ listing.id }}">{{ listing.title }}</a></li>
+  <li class="breadcrumb-item active" aria-current="page">Offer from {{ offer.recycler.company_name }}</li>
+</ol></nav>
+
+{% call page_header("Offer from " ~ offer.recycler.company_name, "people") %}
+  {{ status_badge(offer.status) }}
+  {% if party and offer.status == "accepted" and listing.status == "reserved" %}
+    {{ post_button("/marketplace/offers/" ~ offer.id ~ "/cancel-deal", "Call off deal", icon="x-circle",
+                   confirm="Call off this deal? The listing will open for offers again.") }}
+  {% endif %}
+{% endcall %}
+
+<div class="row g-4">
+  <div class="col-12 col-lg-6">
+    <div class="card mb-3">
+      <div class="card-body">
+        <dl class="row mb-0 small">
+          <dt class="col-5">Listing</dt><dd class="col-7"><a href="/marketplace/listings/{{ listing.id }}">{{ listing.title }}</a> {{ status_badge(listing.status) }}</dd>
+          <dt class="col-5">Material</dt><dd class="col-7">{{ listing.category.name }}, about {{ "%g"|format(listing.quantity_kg) }} kg</dd>
+          <dt class="col-5">Seller</dt><dd class="col-7">{{ listing.seller.name }}{% if offer.status == "accepted" %}{% if listing.seller.phone %} · {{ listing.seller.phone }}{% endif %}{% endif %}</dd>
+          <dt class="col-5">Pickup from</dt><dd class="col-7">{{ listing.pickup_address }}</dd>
+          <dt class="col-5">Buyer</dt><dd class="col-7">{{ offer.recycler.company_name }} ({{ offer.recycler.name }}{% if offer.status == "accepted" and offer.recycler.phone %} · {{ offer.recycler.phone }}{% endif %})</dd>
+          <dt class="col-5">Asking price</dt><dd class="col-7">{{ listing.asking_price|taka }}/kg</dd>
+          <dt class="col-5">Offered price</dt><dd class="col-7"><strong>{{ offer.offered_price_per_kg|taka }}/kg</strong> · about {{ offer.estimated_total|taka }}</dd>
+          {% if offer.message %}<dt class="col-5">Message</dt><dd class="col-7">“{{ offer.message }}”</dd>{% endif %}
+        </dl>
+      </div>
+    </div>
+
+    {# ---------- Deal steps ---------- #}
+    <div class="card">
+      <div class="card-body">
+        <h2 class="h6">Deal steps</h2>
+        <ol class="deal-steps list-unstyled mb-0">
+          {# 1. Offer #}
+          <li class="{{ 'done' if offer.status == 'accepted' else 'current' if offer.is_pending else 'stopped' }}">
+            <div class="fw-semibold">1. Seller accepts the offer</div>
+            {% if offer.is_pending %}
+              {% if is_seller and listing.is_open %}
+                <div class="mt-1">
+                  {{ post_button("/marketplace/offers/" ~ offer.id ~ "/accept", "Accept offer", style="success", icon="check-lg",
+                                 confirm="Accept this offer? All other pending offers will be turned down.") }}
+                  {{ post_button("/marketplace/offers/" ~ offer.id ~ "/reject", "Reject", confirm="Reject this offer?") }}
+                </div>
+              {% elif is_buyer %}
+                <div class="small text-body-secondary">Waiting for the seller. You can change your price on the <a href="/marketplace/listings/{{ listing.id }}">listing page</a>.</div>
+                <div class="mt-1">{{ post_button("/marketplace/offers/" ~ offer.id ~ "/withdraw", "Withdraw offer", confirm="Withdraw your offer?") }}</div>
+              {% else %}
+                <div class="small text-body-secondary">Waiting for the seller.</div>
+              {% endif %}
+            {% elif offer.status != "accepted" %}
+              <div class="small text-body-secondary">This offer was {{ offer.status }}.</div>
+            {% endif %}
+          </li>
+
+          {% if offer.status == "accepted" %}
+            {# 2. Pickup #}
+            <li class="{{ 'done' if pickup and pickup.status != 'cancelled' else 'current' }}">
+              <div class="fw-semibold">2. Buyer schedules the pickup</div>
+              {% if pickup %}<div class="small"><i class="bi bi-calendar-event"></i> {{ pickup.scheduled_at.strftime("%a %d %b %Y, %H:%M") }}</div>{% endif %}
+              {% if is_buyer and (not pickup or pickup.status == "scheduled") %}
+                <form method="post" action="/marketplace/offers/{{ offer.id }}/schedule" class="d-flex gap-2 mt-1">
+                  <input class="form-control form-control-sm" type="datetime-local" name="scheduled_at" min="{{ now_local }}" required
+                         aria-label="Pickup date and time" {% if pickup %}value="{{ pickup.scheduled_at.strftime('%Y-%m-%dT%H:%M') }}"{% endif %}>
+                  <button class="btn btn-sm btn-eco text-nowrap" type="submit">{{ "Move pickup" if pickup else "Schedule" }}</button>
+                </form>
+              {% elif not pickup %}
+                <div class="small text-body-secondary">Waiting for the buyer to choose a time.</div>
+              {% endif %}
+            </li>
+
+            {# 3. Weight #}
+            <li class="{{ 'done' if pickup and pickup.status in ('weight_confirmed', 'paid') else 'current' if pickup else '' }}">
+              <div class="fw-semibold">3. Weigh at collection, seller confirms</div>
+              {% if pickup and pickup.confirmed_weight_kg is not none %}
+                <div class="small"><i class="bi bi-speedometer"></i> {{ "%g"|format(pickup.confirmed_weight_kg) }} kg
+                  {% if pickup.status == "weight_recorded" %}<span class="badge text-bg-info">waiting for seller</span>{% endif %}</div>
+              {% endif %}
+              {% if is_buyer and pickup and pickup.status in ("scheduled", "weight_recorded") %}
+                <form method="post" action="/marketplace/offers/{{ offer.id }}/weight" class="d-flex gap-2 mt-1">
+                  <input class="form-control form-control-sm" type="number" name="weight_kg" min="0.01" max="100000" step="0.01" required
+                         placeholder="Collected weight in kg" aria-label="Collected weight in kg">
+                  <button class="btn btn-sm btn-eco text-nowrap" type="submit">{{ "Re-record" if pickup.status == "weight_recorded" else "Record weight" }}</button>
+                </form>
+              {% elif is_seller and pickup and pickup.status == "weight_recorded" %}
+                <div class="small mb-1">Amount if confirmed: {{ "%g"|format(pickup.confirmed_weight_kg) }} kg × {{ offer.offered_price_per_kg|taka }}
+                  = <strong>{{ recorded_amount|taka }}</strong></div>
+                <form method="post" action="/marketplace/offers/{{ offer.id }}/confirm-weight" class="d-inline">
+                  <input type="hidden" name="weight_kg" value="{{ pickup.confirmed_weight_kg }}">
+                  <button class="btn btn-sm btn-success" type="submit"><i class="bi bi-check-lg"></i> Confirm {{ "%g"|format(pickup.confirmed_weight_kg) }} kg</button>
+                </form>
+                {{ post_button("/marketplace/offers/" ~ offer.id ~ "/dispute-weight", "Dispute", confirm="Dispute this weight? The buyer will have to weigh again.") }}
+              {% endif %}
+            </li>
+
+            {# 4. Payment #}
+            <li class="{{ 'done' if pickup and pickup.status == 'paid' else 'current' if pickup and pickup.status == 'weight_confirmed' else '' }}">
+              <div class="fw-semibold">4. Buyer pays online</div>
+              {% if pickup and pickup.final_amount is not none %}<div class="small">Amount: <strong>{{ pickup.final_amount|taka }}</strong></div>{% endif %}
+              {% if pickup and pickup.status == "paid" %}
+                <div class="small text-success"><i class="bi bi-check-circle"></i> Paid. The listing is sold.
+                  {% if pickup.paid_payment and pickup.paid_payment.receipt %}<a href="/payments/receipts/{{ pickup.paid_payment.receipt.receipt_no }}">Receipt</a>{% endif %}</div>
+              {% elif is_buyer and pickup and pickup.status == "weight_confirmed" %}
+                <div class="mt-1">{{ pay_form("/marketplace/offers/" ~ offer.id ~ "/pay", pickup.final_amount, methods, "Pay", "deal") }}</div>
+              {% endif %}
+            </li>
+          {% endif %}
+        </ol>
+      </div>
+    </div>
+  </div>
+
+  {# ---------- Chat ---------- #}
+  <div class="col-12 col-lg-6" id="chat">
+    {% if party %}
+      <div class="card chat-card">
+        <div class="card-header d-flex align-items-center gap-2">
+          <i class="bi bi-chat-dots text-eco"></i>
+          <strong class="me-auto">Chat with {{ offer.recycler.company_name if is_seller else listing.seller.name }}</strong>
+          {% if offer.chat and offer.chat.is_closed %}<span class="badge text-bg-secondary">Closed</span>
+          {% else %}<span class="badge text-bg-light border" id="chat-status">Connecting…</span>{% endif %}
+        </div>
+        <div class="card-body chat-messages" id="chat-messages" data-user-id="{{ current_user.id }}">
+          {% for m in messages %}
+            <div class="chat-msg {{ 'mine' if m.sender_id == current_user.id else 'theirs' }}">
+              <div class="chat-bubble">{{ m.content }}</div>
+              <div class="chat-meta">{{ m.sender.name }} · {{ m.sent_at.strftime("%d %b, %H:%M") }}{% if m.edited_at %} · edited{% endif %}</div>
+            </div>
+          {% else %}
+            <p class="text-body-secondary small text-center my-4" id="chat-empty">No messages yet. Say hello and agree on the details.</p>
+          {% endfor %}
+        </div>
+        {% if offer.chat and not offer.chat.is_closed %}
+          <div class="card-footer">
+            <form method="post" action="/marketplace/offers/{{ offer.id }}/chat" id="chat-form"
+                  data-ws-path="/marketplace/offers/{{ offer.id }}/chat/ws" class="d-flex gap-2">
+              <label class="visually-hidden" for="chat-text">Message</label>
+              <input class="form-control" id="chat-text" name="text" maxlength="1000" autocomplete="off" required placeholder="Type a message…">
+              <button class="btn btn-eco" type="submit"><i class="bi bi-send"></i><span class="visually-hidden">Send</span></button>
+            </form>
+            <div class="small text-danger mt-1" id="chat-error" hidden></div>
+          </div>
+        {% else %}
+          <div class="card-footer small text-body-secondary">This chat is closed because the offer is {{ "paid" if pickup and pickup.status == "paid" else offer.status }}.</div>
+        {% endif %}
+      </div>
+    {% else %}
+      <div class="alert alert-light border small"><i class="bi bi-lock"></i> The chat is private to the seller and the buyer.</div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}{% if party and offer.chat and not offer.chat.is_closed %}<script src="{{ url_for('static', path='js/chat.js') }}"></script>{% endif %}{% endblock %}

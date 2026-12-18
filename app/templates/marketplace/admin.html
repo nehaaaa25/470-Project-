@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_header, status_badge %}
+{% block title %}Marketplace{% endblock %}
+{% block content %}
+{% call page_header("Marketplace listings", "shop", "All listings. Administrators can close listings that break the rules.") %}{% endcall %}
+
+<ul class="nav nav-pills mb-3 small">
+  <li class="nav-item"><a class="nav-link {% if not status %}active{% endif %}" href="/marketplace">All</a></li>
+  {% for s in statuses %}
+    <li class="nav-item"><a class="nav-link {% if status == s.value %}active{% endif %}" href="/marketplace?status={{ s.value }}">{{ s.value|capitalize }}</a></li>
+  {% endfor %}
+</ul>
+
+<div class="table-responsive">
+  <table class="table align-middle">
+    <thead><tr><th>#</th><th>Listing</th><th>Seller</th><th>Quantity</th><th>Asking</th><th>Offers</th><th>Status</th><th></th></tr></thead>
+    <tbody>
+      {% for l in listings %}
+        <tr>
+          <td>{{ l.id }}</td>
+          <td>{{ l.title }}<div class="small text-body-secondary">{{ l.category.name }}</div></td>
+          <td class="small">{{ l.seller.name }}</td>
+          <td class="text-nowrap">{{ "%g"|format(l.quantity_kg) }} kg</td>
+          <td class="text-nowrap">{{ l.asking_price|taka }}/kg</td>
+          <td>{{ l.offers|length }}</td>
+          <td>{{ status_badge(l.status) }}</td>
+          <td class="text-end"><a class="btn btn-sm btn-outline-secondary" href="/marketplace/listings/{{ l.id }}">Open</a></td>
+        </tr>
+      {% else %}
+        <tr><td colspan="8" class="text-body-secondary">No listings{% if status %} with status “{{ status }}”{% endif %}.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

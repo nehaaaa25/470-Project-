@@ -1,4 +1,4 @@
-"""The 5 Sprint-1 features: who owns each one, where it lives and who can open it.
+"""The features built so far: who owns each one, where it lives and who can open it.
 
 Used by the navbar, home page and dashboard.
 `roles` = the account types that can open the feature (None = everyone, even logged-out visitors).
@@ -7,7 +7,7 @@ FEATURES = [
     {
         "no": 4, "title": "Waste Sorting Guide & Material Catalogue", "short": "Sorting Guide", "owner": "Neha",
         "url": "/materials", "icon": "recycle", "roles": None,
-        "blurb": "Search materials, see which bin they go in and how to prepare them.",
+        "blurb": "Search materials or scan a photo, see which bin they go in and how to prepare them.",
     },
     {
         "no": 10, "title": "Collector & Service Zone Management", "short": "Zones & Collectors", "owner": "Esha",
@@ -28,6 +28,26 @@ FEATURES = [
         "no": 5, "title": "Special Item Collection Requests", "short": "Special Items", "owner": "Neha",
         "url": "/special-items", "icon": "box-seam", "roles": ("resident", "manager", "administrator"),
         "blurb": "Request help with bulky, electronic or hazardous items.",
+    },
+    {
+        "no": 1, "title": "Waste Pickup Plans & Online Payment", "short": "Pickup Plans", "owner": "Neha",
+        "url": "/plans", "icon": "calendar-check", "roles": ("resident", "manager", "administrator"),
+        "blurb": "Choose a weekly or twice-weekly plan, pay online (bKash / SSLCommerz sandbox) and book extra pickups.",
+    },
+    {
+        "no": 2, "title": "Recyclables Marketplace", "short": "Marketplace", "owner": "Neha",
+        "url": "/marketplace", "icon": "shop", "roles": ("resident", "recycler", "administrator"),
+        "blurb": "Sell bulk recyclables to recyclers: offers, live chat, pickup, weighing and online payment.",
+    },
+    {
+        "no": 3, "title": "Nearby Recycling Centre Map", "short": "Centre Map", "owner": "Neha",
+        "url": "/map", "icon": "map", "roles": None,
+        "blurb": "See centres on a map, filter by the materials they accept and find the nearest one.",
+    },
+    {
+        "no": 9, "title": "Missed Pickup Complaints", "short": "Complaints", "owner": "Esha",
+        "url": "/complaints", "icon": "exclamation-circle", "roles": ("resident", "manager", "administrator"),
+        "blurb": "Report a missed pickup, track review status and accept a new pickup time slot.",
     },
 ]
 

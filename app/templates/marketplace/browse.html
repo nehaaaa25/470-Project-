@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_header, status_badge %}
+{% block title %}Marketplace{% endblock %}
+{% block content %}
+{% call page_header("Recyclables Marketplace", "shop", "Bulk recyclables offered by households, shops and offices. Make an offer and chat with the seller.") %}{% endcall %}
+
+{% if offers %}
+  <h2 class="h6">My offers</h2>
+  <div class="table-responsive mb-4">
+    <table class="table table-sm align-middle">
+      <thead><tr><th>Listing</th><th>My price</th><th>Offer</th><th>Deal</th><th></th></tr></thead>
+      <tbody>
+        {% for o in offers %}
+          <tr>
+            <td>{{ o.listing.title }} <span class="small text-body-secondary">· {{ "%g"|format(o.listing.quantity_kg) }} kg {{ o.listing.category.name }}</span></td>
+            <td class="text-nowrap">{{ o.offered_price_per_kg|taka }}/kg</td>
+            <td>{{ status_badge(o.status) }}</td>
+            <td>{% if o.pickup %}{{ status_badge(o.pickup.status) }}{% else %}—{% endif %}</td>
+            <td class="text-end"><a class="btn btn-sm btn-outline-secondary" href="/marketplace/offers/{{ o.id }}">Open</a></td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endif %}
+
+<form class="row g-2 mb-3" method="get" action="/marketplace" role="search">
+  <div class="col-12 col-md-6">
+    <label class="visually-hidden" for="q">Search</label>
+    <input class="form-control" id="q" name="q" value="{{ q }}" placeholder="Search title, description or area">
+  </div>
+  <div class="col-8 col-md-4">
+    <label class="visually-hidden" for="material">Material</label>
+    <select class="form-select" id="material" name="material">
+      <option value="">Any material</option>
+      {% for m in materials %}<option value="{{ m.id }}" {% if material_id == m.id %}selected{% endif %}>{{ m.name }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="col-4 col-md-2 d-grid"><button class="btn btn-eco" type="submit"><i class="bi bi-funnel"></i> Filter</button></div>
+</form>
+
+<div class="row g-3">
+  {% for l in listings %}
+    <div class="col-12 col-md-6 col-lg-4">{% include "marketplace/_listing_card.html" %}</div>
+  {% else %}
+    <div class="col-12 text-center text-body-secondary py-5">
+      <i class="bi bi-shop display-6"></i>
+      <p class="mt-2 mb-0">{% if q or material_id %}No open listings match this filter.{% else %}No open listings right now.{% endif %}</p>
+    </div>
+  {% endfor %}
+</div>
+{% endblock %}

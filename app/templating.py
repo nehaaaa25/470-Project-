@@ -22,8 +22,14 @@ def pairs(items, label: str = "name", value: str = "id") -> list[tuple]:
     return [(getattr(i, value), getattr(i, label)) for i in items]
 
 
+def taka(amount) -> str:
+    """In templates: {{ payment.amount|taka }}  ->  ৳1,250.00"""
+    return "—" if amount is None else f"৳{amount:,.2f}"
+
+
 templates.env.globals["has_role"] = has_role
 templates.env.filters["pairs"] = pairs
+templates.env.filters["taka"] = taka
 
 
 def flash(request: Request, message: str, category: str = "success") -> None:

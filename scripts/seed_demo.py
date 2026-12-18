@@ -1,13 +1,14 @@
-"""Fill the database with sample data for the 5 features, so the pages are not empty in a demo.
+"""Fill the database with sample data for the features, so the pages are not empty in a demo.
 
 Run from the project folder (with .venv active), after `alembic upgrade head`:
-    python -m scripts.seed_demo                 # sample bins, materials, zones, centres, services
+    python -m scripts.seed_demo                 # sample bins, materials, zones, centres, services, plans
     python -m scripts.seed_demo --demo-users    # ...plus one demo account per role (see DEMO_USERS)
 
 Safe to run again: anything that already exists (same name / email) is skipped.
 """
 import sys
 from datetime import date, timedelta
+from decimal import Decimal
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -15,10 +16,18 @@ from sqlalchemy.orm import Session
 from app.database import SessionLocal
 from app.models import (
     BinType,
+    BookingStatus,
     CollectionCentre,
+    ComplaintStatus,
     Collector,
+    MarketplaceListing,
     MaterialCategory,
+    MissedPickupComplaint,
+    PickupBooking,
+    PickupPlan,
+    PickupType,
     PreparationInstruction,
+    Resident,
     Reward,
     RewardCommitment,
     Role,
@@ -39,6 +48,10 @@ DEMO_USERS = [
     (Role.COLLECTOR, "Karim Mia", "collector2@ecowaste.test", {"vehicle_no": "DHA-KA-14-7788"}),
     (Role.SPONSOR, "Nadia Rahman", "sponsor@ecowaste.test", {"organization_name": "GreenLeaf Superstore",
                                                               "contact_person": "Nadia Rahman"}),
+    (Role.RECYCLER, "Sohel Rana", "recycler@ecowaste.test", {"company_name": "Dhaka Paper & Plastic Recyclers",
+                                                              "trade_license_no": "TL-2026-0420"}),
+    (Role.RESIDENT, "Corner Shop Banani", "shop@ecowaste.test", {"address": "Shop 4, Road 11, Banani, Dhaka",
+                                                                 "resident_type": "business"}),
 ]
 
 BINS = [
@@ -77,6 +90,8 @@ MATERIALS = [
      ["Tape over the terminals", "Store in a dry box until drop-off"]),
 ]
 
+BIODEGRADABLE = {"Paper & Cardboard", "Food & Garden Waste"}
+
 ZONES = [
     ("Mohakhali", "Mohakhali DOHS, Wireless Gate, TB Gate area"),
     ("Gulshan-1", "Gulshan Circle-1, Roads 1-30"),
@@ -91,6 +106,19 @@ CENTRES = [
      "01700-000002", ["Paper & Cardboard", "Plastic Bottles (PET)", "Food & Garden Waste"]),
     ("Dhaka E-Waste Centre", "Tejgaon Industrial Area, Dhaka", "Sun-Thu 10:00-16:00", 400, 23.7639, 90.3973,
      "01700-000003", ["Electronic Waste", "Batteries", "Metal Cans"]),
+]
+
+# #1 pickup plans: name, frequency, monthly fee (taka), description
+PLANS = [
+    ("Weekly Basic", "weekly", "300.00", "One pickup a week on the day you choose. Good for small households."),
+    ("Twice Weekly", "twice_weekly", "550.00", "Two pickups a week. For larger families and small shops."),
+]
+
+# #2 marketplace sample listings by the demo shop: title, material, kg, asking price per kg, description
+LISTINGS = [
+    ("40 kg of flattened cardboard boxes", "Paper & Cardboard", 40, "12.00",
+     "Delivery boxes from the shop, flattened and kept dry. Bundled with string."),
+    ("15 kg of PET bottles", "Plastic Bottles (PET)", 15, "25.00", "Rinsed water and soft drink bottles, caps on."),
 ]
 
 # name, type, phone, email, notes
@@ -114,7 +142,8 @@ def seed_reference_data(db: Session) -> None:
     for name, bin_name, recyclable, points, examples, desc, steps in MATERIALS:
         if not _by_name(db, MaterialCategory, name):
             category = MaterialCategory(
-                name=name, is_recyclable=recyclable, points_per_kg=points, examples=examples, description=desc,
+                name=name, is_recyclable=recyclable, is_biodegradable=name in BIODEGRADABLE,
+                points_per_kg=points, examples=examples, description=desc,
                 bin_type=_by_name(db, BinType, bin_name),
             )
             category.instructions = [PreparationInstruction(step_no=i, instruction=s) for i, s in enumerate(steps, 1)]
@@ -135,6 +164,11 @@ def seed_reference_data(db: Session) -> None:
     for name, stype, phone, email, notes in SERVICES:
         if not _by_name(db, SpecialistService, name):
             db.add(SpecialistService(name=name, service_type=stype, contact_phone=phone, email=email, notes=notes))
+
+    for name, frequency, fee, desc in PLANS:
+        if not _by_name(db, PickupPlan, name):
+            db.add(PickupPlan(name=name, frequency=frequency, pickups_per_week=2 if frequency == "twice_weekly" else 1,
+                              monthly_fee=Decimal(fee), description=desc))
     db.commit()
 
 
@@ -160,6 +194,36 @@ def seed_demo_users(db: Session) -> None:
                                                valid_until=date.today() + timedelta(days=90),
                                                note="Quarterly sponsorship")]
         sponsor.rewards.append(reward)
+
+    # The demo shop has bulk recyclables for sale, so the demo recycler has something to buy.
+    shop = db.scalar(select(Resident).where(Resident.email == "shop@ecowaste.test"))
+    if shop and db.scalar(select(MarketplaceListing).where(MarketplaceListing.seller_id == shop.id)) is None:
+        for title, material, kg, price, desc in LISTINGS:
+            category = _by_name(db, MaterialCategory, material)
+            if category:
+                db.add(MarketplaceListing(seller_id=shop.id, category=category, title=title, quantity_kg=kg,
+                                          asking_price=Decimal(price), description=desc, pickup_address=shop.address))
+
+    # Give the demo resident sample past bookings and one pending missed-pickup complaint (#9).
+    demo_resident = db.scalar(select(Resident).where(Resident.email == "resident@ecowaste.test"))
+    if demo_resident and db.scalar(select(PickupBooking).where(PickupBooking.resident_id == demo_resident.id)) is None:
+        older_booking = PickupBooking(
+            resident_id=demo_resident.id, pickup_type=PickupType.REGULAR.value,
+            scheduled_date=date.today() - timedelta(days=5), address=demo_resident.address,
+            notes="Weekly household pickup", status=BookingStatus.SCHEDULED.value,
+        )
+        recent_booking = PickupBooking(
+            resident_id=demo_resident.id, pickup_type=PickupType.REGULAR.value,
+            scheduled_date=date.today() - timedelta(days=2), address=demo_resident.address,
+            notes="Weekly household pickup", status=BookingStatus.SCHEDULED.value,
+        )
+        db.add_all([older_booking, recent_booking])
+        db.flush()
+        db.add(MissedPickupComplaint(
+            resident_id=demo_resident.id, booking_id=older_booking.id,
+            description="Sorted bins were placed at the main gate before 8:00 AM, but no truck arrived.",
+            status=ComplaintStatus.PENDING.value,
+        ))
     db.commit()
 
 

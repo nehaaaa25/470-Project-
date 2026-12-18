@@ -5,7 +5,7 @@ from sqlalchemy import create_engine, func, inspect, select
 
 from app.config import BASE_DIR
 from app.database import Base, SessionLocal, engine
-from app.models import CollectionCentre, MaterialCategory, User
+from app.models import CollectionCentre, MarketplaceListing, MaterialCategory, PickupPlan, User
 from scripts import seed_demo
 
 
@@ -28,3 +28,5 @@ def test_seed_is_repeatable():
         assert db.scalar(select(func.count()).select_from(MaterialCategory)) == len(seed_demo.MATERIALS)
         assert db.scalar(select(func.count()).select_from(CollectionCentre)) == len(seed_demo.CENTRES)
         assert db.scalar(select(func.count()).select_from(User)) == len(seed_demo.DEMO_USERS)
+        assert db.scalar(select(func.count()).select_from(PickupPlan)) == len(seed_demo.PLANS)
+        assert db.scalar(select(func.count()).select_from(MarketplaceListing)) == len(seed_demo.LISTINGS)

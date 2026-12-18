@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_header, status_badge %}
+{% block title %}My listings{% endblock %}
+{% block content %}
+{% call page_header("My marketplace listings", "shop", "Sell bulk recyclables (e.g. 40 kg of cardboard) to registered recyclers.") %}
+  <a class="btn btn-eco btn-sm" href="/marketplace/new"><i class="bi bi-plus-lg"></i> New listing</a>
+{% endcall %}
+
+<div class="table-responsive">
+  <table class="table align-middle">
+    <thead><tr><th>Listing</th><th>Quantity</th><th>Asking</th><th>Offers</th><th>Status</th><th></th></tr></thead>
+    <tbody>
+      {% for l in listings %}
+        <tr>
+          <td><div class="fw-semibold">{{ l.title }}</div><div class="small text-body-secondary">{{ l.category.name }} · listed {{ l.created_at.strftime("%d %b %Y") if l.created_at else "" }}</div></td>
+          <td class="text-nowrap">{{ "%g"|format(l.quantity_kg) }} kg</td>
+          <td class="text-nowrap">{{ l.asking_price|taka }}/kg</td>
+          <td>{% if l.pending_offers %}<span class="badge text-bg-warning">{{ l.pending_offers|length }} new</span>{% else %}{{ l.offers|length }}{% endif %}</td>
+          <td>{{ status_badge(l.status) }}</td>
+          <td class="text-end"><a class="btn btn-sm btn-outline-secondary" href="/marketplace/listings/{{ l.id }}">Open</a></td>
+        </tr>
+      {% else %}
+        <tr><td colspan="6" class="text-body-secondary">You have not listed anything yet. <a href="/marketplace/new">Create your first listing</a>.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

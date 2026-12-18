@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_header, input, textarea, select, error_alert %}
+{% block title %}{% if listing %}Edit listing{% else %}New listing{% endif %}{% endblock %}
+{% block content %}
+<nav aria-label="breadcrumb"><ol class="breadcrumb small">
+  <li class="breadcrumb-item"><a href="/marketplace">Marketplace</a></li>
+  {% if listing %}<li class="breadcrumb-item"><a href="/marketplace/listings/{{ listing.id }}">{{ listing.title }}</a></li>{% endif %}
+  <li class="breadcrumb-item active" aria-current="page">{% if listing %}Edit{% else %}New listing{% endif %}</li>
+</ol></nav>
+{% call page_header("Edit listing" if listing else "List recyclables for sale", "shop") %}{% endcall %}
+
+<div class="row"><div class="col-12 col-lg-8">
+  {{ error_alert(error) }}
+  <form method="post" enctype="multipart/form-data" class="card card-body"
+        action="{{ '/marketplace/listings/' ~ listing.id ~ '/edit' if listing else '/marketplace/new' }}">
+    <div class="row g-3">
+      <div class="col-12">{{ input("title", "Title", form, required=True, attrs='maxlength="120" placeholder="e.g. 40 kg of clean cardboard boxes"') }}</div>
+      <div class="col-12 col-md-6">{{ select("category_id", "Material", form, materials|pairs, blank="Choose a material…") }}</div>
+      <div class="col-6 col-md-3">{{ input("quantity_kg", "Quantity (kg)", form, type="number", required=True, attrs='min="0.01" max="100000" step="0.01"') }}</div>
+      <div class="col-6 col-md-3">{{ input("asking_price", "Asking price (৳ per kg)", form, type="number", required=True, attrs='min="0.01" max="10000" step="0.01"') }}</div>
+      <div class="col-12">{{ input("pickup_address", "Pickup address", form, required=True, attrs='maxlength="255"') }}</div>
+      <div class="col-12">{{ textarea("description", "Description", form, rows=3, help="Condition, how it is packed, best times to collect…") }}</div>
+      <div class="col-12">
+        <label class="form-label" for="photo">Photo <span class="text-body-secondary small">(optional{% if listing and listing.photo_path %}; choose one to replace the current photo{% endif %})</span></label>
+        <input class="form-control" type="file" id="photo" name="photo" accept="image/jpeg,image/png,image/webp">
+        <div class="form-text">JPG, PNG or WEBP, up to 5 MB.</div>
+      </div>
+    </div>
+    <div class="mt-3">
+      <button class="btn btn-eco" type="submit">{% if listing %}Save changes{% else %}Publish listing{% endif %}</button>
+      <a class="btn btn-link" href="{{ '/marketplace/listings/' ~ listing.id if listing else '/marketplace' }}">Cancel</a>
+    </div>
+  </form>
+</div></div>
+{% endblock %}

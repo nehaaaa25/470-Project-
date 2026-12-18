@@ -10,7 +10,9 @@ from app.services.validation import ServiceError
 
 def search_centres(
     db: Session, *, keyword: str = "", material_id: int | None = None, include_inactive: bool = False,
+    material_ids: list[int] | None = None,
 ) -> list[CollectionCentre]:
+    """material_id: accepts that material. material_ids (#3 map): accepts every one of them."""
     stmt = select(CollectionCentre).options(selectinload(CollectionCentre.materials)).order_by(CollectionCentre.name)
     if not include_inactive:
         stmt = stmt.where(CollectionCentre.is_active.is_(True))
@@ -20,6 +22,9 @@ def search_centres(
         stmt = stmt.where(or_(CollectionCentre.name.ilike(like), CollectionCentre.address.ilike(like)))
     if material_id:
         accepts = select(centre_materials.c.centre_id).where(centre_materials.c.material_category_id == material_id)
+        stmt = stmt.where(CollectionCentre.id.in_(accepts))
+    for mid in material_ids or []:
+        accepts = select(centre_materials.c.centre_id).where(centre_materials.c.material_category_id == mid)
         stmt = stmt.where(CollectionCentre.id.in_(accepts))
     return list(db.scalars(stmt))
 

@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_header, status_badge, post_button %}
+{% block title %}{{ listing.title }}{% endblock %}
+{% block content %}
+<nav aria-label="breadcrumb"><ol class="breadcrumb small">
+  <li class="breadcrumb-item"><a href="/marketplace">Marketplace</a></li>
+  <li class="breadcrumb-item active" aria-current="page">{{ listing.title }}</li>
+</ol></nav>
+
+{% call page_header(listing.title, "shop") %}
+  {{ status_badge(listing.status) }}
+  {% if is_seller and listing.is_open %}
+    <a class="btn btn-outline-secondary btn-sm" href="/marketplace/listings/{{ listing.id }}/edit"><i class="bi bi-pencil"></i> Edit</a>
+  {% endif %}
+  {% if listing.is_open and (is_seller or has_role(current_user, 'administrator')) %}
+    {{ post_button("/marketplace/listings/" ~ listing.id ~ "/close", "Close listing", icon="x-circle",
+                   confirm="Close this listing? Pending offers will be turned down.") }}
+  {% endif %}
+{% endcall %}
+
+<div class="row g-4">
+  <div class="col-12 col-lg-6">
+    <div class="card">
+      {% if listing.photo_path %}
+        <a href="/marketplace/listings/{{ listing.id }}/photo" target="_blank" rel="noopener">
+          <img class="card-img-top request-photo bg-body-tertiary" src="/marketplace/listings/{{ listing.id }}/photo" alt="Photo of {{ listing.title }}">
+        </a>
+      {% endif %}
+      <div class="card-body">
+        <dl class="row mb-0">
+          <dt class="col-5">Material</dt><dd class="col-7"><a href="/materials/{{ listing.category_id }}">{{ listing.category.name }}</a></dd>
+          <dt class="col-5">Quantity</dt><dd class="col-7">{{ "%g"|format(listing.quantity_kg) }} kg <span class="small text-body-secondary">(estimate; paid by weighed kg)</span></dd>
+          <dt class="col-5">Asking price</dt><dd class="col-7">{{ listing.asking_price|taka }} per kg <span class="small text-body-secondary">≈ {{ listing.asking_total|taka }}</span></dd>
+          <dt class="col-5">Pickup from</dt><dd class="col-7">{{ listing.pickup_address }}</dd>
+          <dt class="col-5">Seller</dt><dd class="col-7">{{ listing.seller.name }} <span class="small text-body-secondary">({{ listing.seller.resident_type }})</span></dd>
+          <dt class="col-5">Listed</dt><dd class="col-7">{{ listing.created_at.strftime("%d %b %Y") if listing.created_at else "—" }}</dd>
+          {% if listing.description %}<dt class="col-5">Description</dt><dd class="col-7" style="white-space: pre-line">{{ listing.description }}</dd>{% endif %}
+        </dl>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-12 col-lg-6">
+    {% if has_role(current_user, 'recycler') %}
+      {% if my_offer %}
+        <div class="alert alert-light border d-flex align-items-center gap-2">
+          <span class="me-auto">Your offer: <strong>{{ my_offer.offered_price_per_kg|taka }}/kg</strong> {{ status_badge(my_offer.status) }}</span>
+          <a class="btn btn-sm btn-eco" href="/marketplace/offers/{{ my_offer.id }}"><i class="bi bi-chat-dots"></i> Deal &amp; chat</a>
+        </div>
+      {% endif %}
+      {% if listing.is_open %}
+        <div class="card">
+          <div class="card-body">
+            <h2 class="h6">{% if my_offer and my_offer.is_pending %}Update your offer{% else %}Make an offer{% endif %}</h2>
+            <form method="post" action="/marketplace/listings/{{ listing.id }}/offers">
+              <label class="form-label small" for="price_per_kg">Your price (৳ per kg)</label>
+              <input class="form-control mb-2" type="number" id="price_per_kg" name="price_per_kg" min="0.01" max="10000" step="0.01" required
+                     value="{{ '%.2f'|format(my_offer.offered_price_per_kg) if my_offer and my_offer.is_pending else '' }}">
+              <label class="form-label small" for="message">Message to the seller <span class="text-body-secondary">(optional)</span></label>
+              <textarea class="form-control mb-2" id="message" name="message" rows="2" maxlength="500">{{ my_offer.message if my_offer and my_offer.is_pending and my_offer.message else '' }}</textarea>
+              <button class="btn btn-eco" type="submit">Send offer</button>
+            </form>
+          </div>
+        </div>
+      {% elif not my_offer %}
+        <div class="alert alert-secondary">This listing is no longer taking offers.</div>
+      {% endif %}
+    {% else %}
+      <h2 class="h5">Offers</h2>
+      <div class="list-group">
+        {% for o in listing.offers|reverse %}
+          <div class="list-group-item">
+            <div class="d-flex flex-wrap align-items-center gap-2">
+              <div class="me-auto">
+                <strong>{{ o.recycler.company_name }}</strong> {{ status_badge(o.status) }}
+                <div class="small">{{ o.offered_price_per_kg|taka }}/kg · about {{ o.estimated_total|taka }} for {{ "%g"|format(listing.quantity_kg) }} kg</div>
+                {% if o.message %}<div class="small text-body-secondary">“{{ o.message }}”</div>{% endif %}
+              </div>
+              <a class="btn btn-sm btn-outline-secondary position-relative" href="/marketplace/offers/{{ o.id }}">
+                {% if is_seller %}<i class="bi bi-chat-dots"></i> Chat{% else %}Open{% endif %}
+                {% if unread[o.id] %}<span class="position-absolute top-0 start-100 translate-middle badge rounded-pill text-bg-danger">{{ unread[o.id] }}</span>{% endif %}
+              </a>
+              {% if is_seller and o.is_pending and listing.is_open %}
+                {{ post_button("/marketplace/offers/" ~ o.id ~ "/accept", "Accept", style="success", icon="check-lg",
+                               confirm="Accept this offer? All other pending offers will be turned down.") }}
+                {{ post_button("/marketplace/offers/" ~ o.id ~ "/reject", "Reject", confirm="Reject this offer?") }}
+              {% endif %}
+            </div>
+          </div>
+        {% else %}
+          <div class="list-group-item text-body-secondary">No offers yet. Recyclers will see your listing on the marketplace.</div>
+        {% endfor %}
+      </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

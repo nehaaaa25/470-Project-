@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Test payment gateway{% endblock %}
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-12 col-md-8 col-lg-6">
+    <div class="alert alert-info small"><i class="bi bi-info-circle"></i>
+      <strong>Test gateway.</strong> No {{ payment.method_label }} sandbox keys are set in <code>.env</code>, so EcoWaste shows this pretend checkout instead.
+      No money moves. Add the sandbox keys to use the real {{ payment.method_label }} sandbox.</div>
+    <div class="card shadow-sm">
+      <div class="card-header d-flex align-items-center gap-2">
+        <i class="bi bi-shield-lock text-eco"></i> <strong class="me-auto">{{ payment.method_label }} checkout</strong>
+        <span class="badge text-bg-warning">TEST</span>
+      </div>
+      <div class="card-body">
+        <dl class="row">
+          <dt class="col-5">Merchant</dt><dd class="col-7">{{ settings.app_name }}</dd>
+          <dt class="col-5">For</dt><dd class="col-7">{{ payment.description }}</dd>
+          <dt class="col-5">Transaction</dt><dd class="col-7"><code>{{ payment.transaction_id }}</code></dd>
+          <dt class="col-5">Amount</dt><dd class="col-7 fs-4 fw-semibold">{{ payment.amount|taka }}</dd>
+        </dl>
+        <form method="post" action="/payments/test-gateway/{{ payment.transaction_id }}" class="d-grid gap-2">
+          <button class="btn btn-eco btn-lg" type="submit" name="outcome" value="pay"><i class="bi bi-check2-circle"></i> Pay {{ payment.amount|taka }}</button>
+          <div class="d-flex gap-2">
+            <button class="btn btn-outline-danger flex-fill" type="submit" name="outcome" value="fail">Simulate a failed payment</button>
+            <button class="btn btn-outline-secondary flex-fill" type="submit" name="outcome" value="cancel">Cancel</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

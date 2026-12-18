@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_header, status_badge, active_badge %}
+{% block title %}Pickup Plans{% endblock %}
+{% block content %}
+{% call page_header("Pickup Plans & Subscriptions", "calendar-check", "Residents' plans, payments and paused (unpaid) subscriptions.") %}
+  <a class="btn btn-outline-secondary btn-sm" href="/payments"><i class="bi bi-receipt"></i> All payments</a>
+  {% if has_role(current_user, 'administrator') %}
+    <a class="btn btn-eco btn-sm" href="/plans/manage"><i class="bi bi-sliders"></i> Manage plans</a>
+  {% endif %}
+{% endcall %}
+
+<div class="row g-3 mb-4">
+  {% for p in plans %}
+    <div class="col-6 col-md-4 col-lg-3">
+      <div class="card h-100"><div class="card-body py-3">
+        <div class="fw-semibold">{{ p.name }} {% if not p.is_active %}{{ active_badge(false) }}{% endif %}</div>
+        <div class="small text-body-secondary">{{ p.frequency_label }} · {{ p.monthly_fee|taka }}/month</div>
+      </div></div>
+    </div>
+  {% else %}
+    <div class="col-12 text-body-secondary">No plans yet.{% if has_role(current_user, 'administrator') %} <a href="/plans/manage">Add the first plan</a>.{% endif %}</div>
+  {% endfor %}
+</div>
+
+<ul class="nav nav-pills mb-3 small">
+  <li class="nav-item"><a class="nav-link {% if not status %}active{% endif %}" href="/plans">All
+    <span class="badge text-bg-light">{{ counts.values()|sum }}</span></a></li>
+  {% for s in ["pending", "active", "paused", "cancelled"] %}
+    <li class="nav-item"><a class="nav-link {% if status == s %}active{% endif %}" href="/plans?status={{ s }}">{{ s|capitalize }}
+      <span class="badge text-bg-light">{{ counts[s] }}</span></a></li>
+  {% endfor %}
+</ul>
+
+<div class="table-responsive">
+  <table class="table align-middle">
+    <thead><tr><th>#</th><th>Resident</th><th>Plan</th><th>Pickup days</th><th>Next due</th><th>Status</th></tr></thead>
+    <tbody>
+      {% for s in subscriptions %}
+        <tr>
+          <td>{{ s.id }}</td>
+          <td>{{ s.resident.name }}<div class="small text-body-secondary">{{ s.resident.address }}</div></td>
+          <td>{{ s.plan.name }}<div class="small text-body-secondary">{{ s.plan.monthly_fee|taka }}</div></td>
+          <td class="small">{{ s.days_label }}</td>
+          <td class="small text-nowrap">
+            {% if s.status in ("active", "paused") %}{{ s.next_due_date.strftime("%d %b %Y") }}
+              {% if today() > s.next_due_date %}<div class="text-danger">grace until {{ s.grace_until.strftime("%d %b") }}</div>{% endif %}
+            {% else %}—{% endif %}
+          </td>
+          <td>{{ status_badge(s.status) }}</td>
+        </tr>
+      {% else %}
+        <tr><td colspan="6" class="text-body-secondary">No subscriptions{% if status %} with status “{{ status }}”{% endif %}.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+<p class="small text-body-secondary">Unpaid subscriptions are paused automatically when this page or a resident's plan page opens,
+  and by the daily job <code>python -m scripts.check_subscriptions</code>.</p>
+{% endblock %}

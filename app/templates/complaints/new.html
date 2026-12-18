@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% from "_macros.html" import select, textarea, error_alert %}
+{% block title %}File a missed pickup complaint{% endblock %}
+{% block content %}
+<nav aria-label="breadcrumb"><ol class="breadcrumb small">
+  <li class="breadcrumb-item"><a href="/complaints">Complaints</a></li>
+  <li class="breadcrumb-item active" aria-current="page">New complaint</li>
+</ol></nav>
+
+<div class="row justify-content-center">
+  <div class="col-12 col-lg-8">
+    <div class="card shadow-sm">
+      <div class="card-body p-4">
+        <h1 class="h4 mb-1">Report a missed pickup</h1>
+        <p class="text-body-secondary small">Link your complaint to the scheduled pickup that was missed. Management will review it and can offer a replacement pickup time slot.</p>
+        {{ error_alert(error) }}
+
+        {% if bookings %}
+          <form method="post" action="/complaints/new" novalidate>
+            <div class="mb-3">
+              {{ select("booking_id", "Which pickup booking was missed?", form, booking_options, required=True) }}
+              <div class="form-text">Only your scheduled pickups on or before today that do not already have an active complaint are shown.</div>
+            </div>
+            <div class="mb-3">
+              {{ textarea("description", "What happened?", form, rows=4, required=True,
+                          help="Mention when your waste was placed outside and any helpful details for the manager.") }}
+            </div>
+            <div class="d-flex gap-2 mt-4">
+              <button class="btn btn-eco" type="submit">Submit complaint</button>
+              <a class="btn btn-outline-secondary" href="/complaints">Cancel</a>
+            </div>
+          </form>
+        {% else %}
+          <div class="alert alert-info mb-3">
+            <i class="bi bi-info-circle"></i> You do not have any eligible scheduled pickups on or before today to report right now.
+            Pickups become eligible once their scheduled date arrives (and if they are not cancelled or already reported).
+          </div>
+          <div class="d-flex gap-2">
+            <a class="btn btn-eco" href="/plans">Go to My Pickup Plan</a>
+            <a class="btn btn-outline-secondary" href="/complaints">Back to complaints</a>
+          </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

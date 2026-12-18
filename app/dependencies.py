@@ -10,6 +10,7 @@ Use them in a controller like this:
 from typing import Annotated
 
 from fastapi import Depends, HTTPException, Request
+from starlette.requests import HTTPConnection
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -22,17 +23,20 @@ class LoginRequired(Exception):
     """Raised when a page needs login; main.py turns it into a redirect to /login."""
 
 
-def load_current_user(request: Request, db: DbSession) -> None:
-    """Runs on every request (registered in main.py). Puts the user on request.state.user."""
-    request.state.user = None
-    user_id = request.session.get("user_id")
+def load_current_user(conn: HTTPConnection, db: DbSession) -> None:
+    """Runs on every request (registered in main.py). Puts the user on request.state.user.
+
+    HTTPConnection (not Request) so it also runs for WebSocket connections (the #2 marketplace chat).
+    """
+    conn.state.user = None
+    user_id = conn.session.get("user_id")
     if user_id is None:
         return
     user = db.get(User, user_id)
     if user is None or not user.is_active:
-        request.session.pop("user_id", None)
+        conn.session.pop("user_id", None)
     else:
-        request.state.user = user
+        conn.state.user = user
 
 
 def get_current_user(request: Request) -> User | None:
