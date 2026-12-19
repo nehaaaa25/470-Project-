@@ -4,73 +4,140 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Home{% endblock %} · {{ settings.app_name }}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
   <link rel="stylesheet" href="{{ url_for('static', path='css/style.css') }}">
   {% block head %}{% endblock %}
 </head>
-<body class="d-flex flex-column min-vh-100">
+<body>
 
-<nav class="navbar navbar-expand-xl navbar-dark bg-eco">
-  <div class="container">
-    <a class="navbar-brand fw-semibold" href="/"><i class="bi bi-recycle"></i> {{ settings.app_name }}</a>
-    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav"
-            aria-controls="mainNav" aria-expanded="false" aria-label="Toggle navigation">
-      <span class="navbar-toggler-icon"></span>
-    </button>
-    <div class="collapse navbar-collapse" id="mainNav">
-      <ul class="navbar-nav me-auto">
+{% macro nav_items() -%}
+  <nav class="d-flex flex-column gap-1 px-3">
+    <a class="eco-nav-link {% if request.url.path == '/' %}active{% endif %}" href="/">
+      <i class="bi bi-house-door"></i><span>Home</span>
+    </a>
+    {% if current_user %}
+      <a class="eco-nav-link {% if request.url.path == '/dashboard' %}active{% endif %}" href="/dashboard">
+        <i class="bi bi-grid"></i><span>Dashboard</span>
+      </a>
+    {% endif %}
+    {% for f in FEATURES if can_open(f, current_user) %}
+      <a class="eco-nav-link {% if request.url.path.startswith(f.url) %}active{% endif %}" href="{{ f.url }}">
+        <i class="bi bi-{{ f.icon }}"></i><span>{{ f.short }}</span>
+      </a>
+    {% endfor %}
+    {% if has_role(current_user, 'resident', 'recycler', 'manager', 'administrator') %}
+      <a class="eco-nav-link {% if request.url.path.startswith('/payments') %}active{% endif %}" href="/payments">
+        <i class="bi bi-receipt"></i><span>Payments &amp; receipts</span>
+      </a>
+    {% endif %}
+  </nav>
+{%- endmacro %}
+
+{% macro sidebar_footer() -%}
+  <div class="eco-sidebar-footer">
+    <div class="eco-pledge-box d-flex align-items-center gap-2">
+      <i class="bi bi-globe-americas fs-4 text-eco"></i>
+      <div>
+        <div class="fw-semibold">Together for a Greener Future</div>
+        <div class="text-body-secondary" style="font-size: .75rem;">Reduce · Recycle · Reward</div>
+      </div>
+    </div>
+  </div>
+{%- endmacro %}
+
+<div class="eco-shell">
+  {# Desktop sidebar #}
+  <aside class="eco-sidebar d-none d-lg-flex">
+    <div class="p-3 pb-2">
+      <a class="eco-brand" href="/">
+        <span class="eco-brand-badge"><i class="bi bi-recycle"></i></span>
+        <span>{{ settings.app_name }}</span>
+      </a>
+    </div>
+    <div class="overflow-y-auto flex-grow-1 py-2">
+      {{ nav_items() }}
+    </div>
+    {{ sidebar_footer() }}
+  </aside>
+
+  {# Mobile offcanvas sidebar #}
+  <div class="offcanvas offcanvas-start" tabindex="-1" id="ecoMobileNav" aria-labelledby="ecoMobileNavLabel">
+    <div class="offcanvas-header border-bottom">
+      <a class="eco-brand" href="/" id="ecoMobileNavLabel">
+        <span class="eco-brand-badge"><i class="bi bi-recycle"></i></span>
+        <span>{{ settings.app_name }}</span>
+      </a>
+      <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+    </div>
+    <div class="offcanvas-body px-0 d-flex flex-column">
+      <div class="flex-grow-1 py-2">{{ nav_items() }}</div>
+      {{ sidebar_footer() }}
+    </div>
+  </div>
+
+  {# Main content area #}
+  <div class="eco-main-wrap">
+    <header class="eco-topbar d-flex align-items-center justify-content-between gap-2">
+      <div class="d-flex align-items-center gap-2">
+        <button class="btn btn-outline-secondary btn-sm d-lg-none" type="button" data-bs-toggle="offcanvas"
+                data-bs-target="#ecoMobileNav" aria-controls="ecoMobileNav" aria-label="Open navigation">
+          <i class="bi bi-list fs-5"></i>
+        </button>
+        <a class="eco-brand d-lg-none fs-6" href="/">
+          <span class="eco-brand-badge" style="width: 28px; height: 28px; font-size: .9rem;"><i class="bi bi-recycle"></i></span>
+          <span>{{ settings.app_name }}</span>
+        </a>
+        <span class="d-none d-lg-inline small text-body-secondary">Smart Waste Management &amp; Recycling Platform</span>
+      </div>
+
+      <div class="d-flex align-items-center gap-2">
         {% if current_user %}
-          <li class="nav-item"><a class="nav-link" href="/dashboard">Dashboard</a></li>
-        {% endif %}
-        {% for f in FEATURES if can_open(f, current_user) %}
-          <li class="nav-item">
-            <a class="nav-link {% if request.url.path.startswith(f.url) %}active{% endif %}" href="{{ f.url }}">{{ f.short }}</a>
-          </li>
-        {% endfor %}
-      </ul>
-      <ul class="navbar-nav align-items-xl-center">
-        {% if current_user %}
-          <li class="nav-item dropdown">
-            <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
-              <i class="bi bi-person-circle"></i> {{ current_user.name }}
-              <span class="badge text-bg-light ms-1">{{ current_user.role_label }}</span>
+          <div class="dropdown">
+            <a class="d-flex align-items-center gap-2 text-decoration-none text-body dropdown-toggle px-2 py-1 rounded-pill border bg-white"
+               href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+              <span class="eco-avatar">{{ current_user.name[:1]|upper }}</span>
+              <span class="d-none sm-inline d-sm-inline small fw-semibold">{{ current_user.name }}</span>
+              <span class="badge rounded-pill text-bg-success-subtle text-success border border-success-subtle">{{ current_user.role_label }}</span>
             </a>
-            <ul class="dropdown-menu dropdown-menu-end">
-              <li><a class="dropdown-item" href="/dashboard"><i class="bi bi-speedometer2"></i> Dashboard</a></li>
+            <ul class="dropdown-menu dropdown-menu-end shadow-sm">
+              <li><a class="dropdown-item" href="/dashboard"><i class="bi bi-grid"></i> Dashboard</a></li>
               {% if has_role(current_user, 'resident', 'recycler', 'manager', 'administrator') %}
                 <li><a class="dropdown-item" href="/payments"><i class="bi bi-receipt"></i> Payments &amp; receipts</a></li>
               {% endif %}
               <li><hr class="dropdown-divider"></li>
               <li>
                 <form method="post" action="/logout">
-                  <button class="dropdown-item" type="submit"><i class="bi bi-box-arrow-right"></i> Log out</button>
+                  <button class="dropdown-item text-danger" type="submit"><i class="bi bi-box-arrow-right"></i> Log out</button>
                 </form>
               </li>
             </ul>
-          </li>
+          </div>
         {% else %}
-          <li class="nav-item"><a class="nav-link" href="/login">Log in</a></li>
-          <li class="nav-item"><a class="btn btn-light btn-sm ms-xl-2" href="/register">Register</a></li>
+          <a class="btn btn-outline-secondary btn-sm px-3" href="/login">Log in</a>
+          <a class="btn btn-eco btn-sm px-3" href="/register">Create account</a>
         {% endif %}
-      </ul>
-    </div>
+      </div>
+    </header>
+
+    <main class="container-fluid px-3 px-md-4 py-4 flex-grow-1" style="max-width: 1260px;">
+      {% for f in flashes %}
+        <div class="alert alert-{{ f.category }} alert-dismissible fade show rounded-3" role="alert">
+          {{ f.message }}
+          <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+      {% endfor %}
+      {% block content %}{% endblock %}
+    </main>
+
+    <footer class="border-top py-3 px-4 text-center text-body-secondary small bg-white">
+      {{ settings.app_name }} · Smart Waste Management &amp; Recycling Platform
+    </footer>
   </div>
-</nav>
-
-<main class="container py-4 flex-grow-1">
-  {% for f in flashes %}
-    <div class="alert alert-{{ f.category }} alert-dismissible fade show" role="alert">
-      {{ f.message }}
-      <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-    </div>
-  {% endfor %}
-  {% block content %}{% endblock %}
-</main>
-
-<footer class="border-top py-3 text-center text-body-secondary small">
-  {{ settings.app_name }} · CSE470 project
-</footer>
+</div>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script src="{{ url_for('static', path='js/app.js') }}"></script>

@@ -59,6 +59,11 @@ FEATURES = [
         "url": "/analytics", "icon": "graph-up-arrow", "roles": ("manager", "administrator"),
         "blurb": "Track collected vs accepted waste (kg), sorting quality, area participation and traced handovers.",
     },
+    {
+        "no": 15, "title": "Household Waste Collection History", "short": "History", "owner": "Nowrin",
+        "url": "/history", "icon": "clock-history", "roles": ("resident", "collector", "manager", "administrator"),
+        "blurb": "View pickup history, collected material weights, quality inspection results and earned points.",
+    },
 ]
 
 

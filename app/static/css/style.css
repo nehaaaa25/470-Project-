@@ -1,7 +1,17 @@
 :root {
-  --eco: #2e7d4f;
-  --eco-dark: #23633e;
-  --eco-soft: #e8f3ec;
+  --eco: #1f7a4c;
+  --eco-dark: #165a37;
+  --eco-soft: #e6f5ec;
+  --eco-bg: #f4faf6;
+  --eco-border: #dcece2;
+  --eco-text: #163022;
+  --eco-muted: #5a7566;
+}
+
+body {
+  font-family: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  background-color: var(--eco-bg);
+  color: var(--eco-text);
 }
 
 .bg-eco { background-color: var(--eco) !important; }
@@ -16,51 +26,254 @@
   --bs-btn-hover-border-color: var(--eco-dark);
   --bs-btn-active-bg: var(--eco-dark);
   --bs-btn-active-border-color: var(--eco-dark);
+  border-radius: 10px;
+  font-weight: 600;
 }
 
-.hero { background-color: var(--eco-soft); }
+.btn-eco-soft {
+  background-color: var(--eco-soft);
+  color: var(--eco-dark);
+  border: 1px solid #cce6d5;
+  border-radius: 10px;
+  font-weight: 600;
+}
+.btn-eco-soft:hover {
+  background-color: #d6eedf;
+  color: var(--eco-dark);
+}
 
-.feature-card { transition: box-shadow .15s ease, transform .15s ease; }
-.feature-card:hover { box-shadow: 0 .5rem 1rem rgba(0, 0, 0, .08); transform: translateY(-2px); }
+/* ---------- App Shell: Sidebar + Topbar ---------- */
+.eco-shell {
+  display: flex;
+  min-height: 100vh;
+}
+
+.eco-sidebar {
+  width: 260px;
+  flex-shrink: 0;
+  background: #ffffff;
+  border-right: 1px solid var(--eco-border);
+  display: flex;
+  flex-direction: column;
+}
+
+.eco-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-weight: 700;
+  font-size: 1.2rem;
+  color: var(--eco-text);
+  text-decoration: none;
+}
+
+.eco-brand-badge {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #27915b 0%, #175c39 100%);
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.1rem;
+}
+
+.eco-nav-link {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.6rem 0.9rem;
+  border-radius: 10px;
+  color: var(--eco-muted);
+  text-decoration: none;
+  font-weight: 500;
+  font-size: 0.92rem;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.eco-nav-link i {
+  font-size: 1.05rem;
+  width: 1.2rem;
+  text-align: center;
+}
+
+.eco-nav-link:hover {
+  background-color: #f1f9f4;
+  color: var(--eco-text);
+}
+
+.eco-nav-link.active {
+  background-color: var(--eco-soft);
+  color: var(--eco-dark);
+  font-weight: 600;
+}
+
+.eco-sidebar-footer {
+  margin-top: auto;
+  padding: 1rem;
+}
+
+.eco-pledge-box {
+  background: linear-gradient(135deg, #eef9f2 0%, #dcf2e5 100%);
+  border: 1px solid #cce6d5;
+  border-radius: 14px;
+  padding: 0.9rem;
+  color: var(--eco-dark);
+  font-size: 0.82rem;
+}
+
+.eco-main-wrap {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.eco-topbar {
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--eco-border);
+  padding: 0.75rem 1.5rem;
+  position: sticky;
+  top: 0;
+  z-index: 1020;
+}
+
+.eco-avatar {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--eco-soft);
+  color: var(--eco-dark);
+  font-weight: 700;
+  font-size: 0.85rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #bfe0cc;
+}
+
+/* ---------- Surfaces, Hero, Cards ---------- */
+.card {
+  border-radius: 16px;
+  border: 1px solid var(--eco-border);
+  box-shadow: 0 2px 12px rgba(22, 48, 34, 0.035);
+}
+
+.hero {
+  background: linear-gradient(135deg, #e7f6ed 0%, #d5eedf 55%, #e9f8ef 100%);
+  border: 1px solid #c9e6d4;
+  border-radius: 20px;
+}
+
+.eco-icon-box {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background-color: var(--eco-soft);
+  color: var(--eco);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.3rem;
+  flex-shrink: 0;
+}
+
+.feature-card {
+  transition: box-shadow 0.18s ease, transform 0.18s ease, border-color 0.18s ease;
+  background: #fff;
+}
+
+.feature-card:hover {
+  box-shadow: 0 0.75rem 1.5rem rgba(31, 122, 76, 0.1);
+  border-color: #b4dcc4;
+  transform: translateY(-2px);
+}
+
+.quick-action-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 0.55rem;
+  padding: 1rem 0.75rem;
+  background: #fff;
+  border: 1px solid var(--eco-border);
+  border-radius: 14px;
+  text-decoration: none;
+  color: var(--eco-text);
+  font-weight: 600;
+  font-size: 0.85rem;
+  height: 100%;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+}
+
+.quick-action-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--eco);
+  box-shadow: 0 8px 18px rgba(31, 122, 76, 0.08);
+  color: var(--eco-dark);
+}
+
+/* Tables & Pills */
+.table-responsive {
+  background: #fff;
+  border-radius: 14px;
+  border: 1px solid var(--eco-border);
+  padding: 0.25rem;
+}
+
+.table > thead th {
+  background-color: #f1f8f3;
+  color: var(--eco-text);
+  font-weight: 600;
+  font-size: 0.85rem;
+  border-bottom-color: var(--eco-border);
+}
+
+.nav-pills .nav-link {
+  border-radius: 999px;
+  color: var(--eco-muted);
+}
+
+.nav-pills .nav-link.active {
+  background-color: var(--eco);
+  color: #fff;
+}
 
 /* Small coloured circle for bin types */
 .bin-swatch {
   display: inline-block;
-  width: .85rem;
-  height: .85rem;
+  width: 0.85rem;
+  height: 0.85rem;
   border-radius: 50%;
-  border: 1px solid rgba(0, 0, 0, .2);
-  vertical-align: -.1rem;
+  border: 1px solid rgba(0, 0, 0, 0.2);
+  vertical-align: -0.1rem;
 }
-
-.navbar .nav-link.active { font-weight: 600; }
 
 .request-photo { max-height: 320px; object-fit: contain; }
 
 /* #2 Marketplace */
 .listing-thumb { height: 160px; object-fit: cover; }
-.deal-steps li { position: relative; padding: 0 0 1rem 1.5rem; border-left: 2px solid var(--bs-border-color); margin-left: .5rem; }
+.deal-steps li { position: relative; padding: 0 0 1rem 1.5rem; border-left: 2px solid var(--bs-border-color); margin-left: 0.5rem; }
 .deal-steps li:last-child { padding-bottom: 0; }
-.deal-steps li::before { content: ""; position: absolute; left: -.45rem; top: .2rem; width: .8rem; height: .8rem; border-radius: 50%;
+.deal-steps li::before { content: ""; position: absolute; left: -0.45rem; top: 0.2rem; width: 0.8rem; height: 0.8rem; border-radius: 50%;
   background: var(--bs-body-bg); border: 2px solid var(--bs-border-color); }
 .deal-steps li.current::before { border-color: var(--eco); }
 .deal-steps li.done::before { background: var(--eco); border-color: var(--eco); }
 .deal-steps li.stopped::before { background: var(--bs-secondary); border-color: var(--bs-secondary); }
 
 .chat-messages { height: 420px; overflow-y: auto; background: var(--bs-tertiary-bg); }
-.chat-msg { display: flex; flex-direction: column; margin-bottom: .6rem; max-width: 80%; }
+.chat-msg { display: flex; flex-direction: column; margin-bottom: 0.6rem; max-width: 80%; }
 .chat-msg.mine { margin-left: auto; align-items: flex-end; }
 .chat-msg.theirs { align-items: flex-start; }
-.chat-bubble { padding: .45rem .75rem; border-radius: 1rem; white-space: pre-wrap; overflow-wrap: anywhere; }
-.chat-msg.mine .chat-bubble { background: var(--eco); color: #fff; border-bottom-right-radius: .25rem; }
-.chat-msg.theirs .chat-bubble { background: var(--bs-body-bg); border: 1px solid var(--bs-border-color); border-bottom-left-radius: .25rem; }
-.chat-meta { font-size: .72rem; color: var(--bs-secondary-color); margin-top: .1rem; }
+.chat-bubble { padding: 0.45rem 0.75rem; border-radius: 1rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.chat-msg.mine .chat-bubble { background: var(--eco); color: #fff; border-bottom-right-radius: 0.25rem; }
+.chat-msg.theirs .chat-bubble { background: var(--bs-body-bg); border: 1px solid var(--bs-border-color); border-bottom-left-radius: 0.25rem; }
+.chat-meta { font-size: 0.72rem; color: var(--bs-secondary-color); margin-top: 0.1rem; }
 
 /* #3 Centre map */
-#centre-map { height: 520px; border-radius: .5rem; border: 1px solid var(--bs-border-color); }
+#centre-map { height: 520px; border-radius: 0.75rem; border: 1px solid var(--eco-border); }
 .map-list { max-height: 520px; overflow-y: auto; }
 .map-list .list-group-item.active-centre { background: var(--eco-soft); }
-
-/* Many features in the navbar: keep each link on one line. */
-.navbar .nav-link { white-space: nowrap; }
-@media (min-width: 1200px) { .navbar-expand-xl .navbar-nav .nav-link { padding-left: .45rem; padding-right: .45rem; } }
