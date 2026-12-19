@@ -32,6 +32,7 @@ from app.routers import (
     plans,
     special_items,
     sponsors,
+    wallet,
     zones,
 )
 from app.templating import render
@@ -44,7 +45,7 @@ app.add_middleware(SessionMiddleware, secret_key=settings.secret_key, same_site=
 app.mount("/static", StaticFiles(directory=BASE_DIR / "app" / "static"), name="static")
 
 for module in (pages, auth, materials, zones, centres, sponsors, special_items, plans, payments, marketplace,
-               centre_map, complaints):
+               centre_map, complaints, wallet):
     app.include_router(module.router)
 app.include_router(marketplace.ws_router)  # live negotiation chat (WebSocket)
 

@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_header, status_badge, input, select, post_button %}
+{% block title %}{{ resident.name }}'s Wallet{% endblock %}
+{% block content %}
+<nav aria-label="breadcrumb"><ol class="breadcrumb small">
+  <li class="breadcrumb-item"><a href="/wallet">Eco-Points</a></li>
+  <li class="breadcrumb-item active" aria-current="page">{{ resident.name }}</li>
+</ol></nav>
+
+{% call page_header(resident.name ~ "'s Eco-Points Wallet", "wallet2", resident.email ~ " · " ~ resident.address) %}
+  <a class="btn btn-outline-secondary btn-sm" href="/wallet/audit-log"><i class="bi bi-journal-text"></i> Full audit log</a>
+{% endcall %}
+
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md-3">
+    <div class="card border-success"><div class="card-body py-3">
+      <div class="small text-body-secondary">Issued (spendable)</div>
+      <div class="fs-3 fw-bold text-success">{{ wallet.issued_balance }} pts</div>
+    </div></div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="card border-warning"><div class="card-body py-3">
+      <div class="small text-body-secondary">Pending</div>
+      <div class="fs-3 fw-bold text-warning-emphasis">{{ wallet.pending_balance }} pts</div>
+    </div></div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="card"><div class="card-body py-3">
+      <div class="small text-body-secondary">Total earned</div>
+      <div class="fs-4 fw-semibold">{{ wallet.total_earned }} pts</div>
+    </div></div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="card"><div class="card-body py-3">
+      <div class="small text-body-secondary">Total spent</div>
+      <div class="fs-4 fw-semibold">{{ wallet.total_spent }} pts</div>
+    </div></div>
+  </div>
+</div>
+
+<div class="card mb-4">
+  <div class="card-body">
+    <h2 class="h6 mb-2"><i class="bi bi-sliders text-eco"></i> Manual points adjustment (logged in audit trail)</h2>
+    <form method="post" action="/wallet/residents/{{ resident.id }}/adjust" class="row g-2 align-items-end">
+      <div class="col-12 col-md-2">
+        {{ input("points", "Points (+/-)", form, type="number", required=True, attrs='placeholder="e.g. 50 or -20"') }}
+      </div>
+      <div class="col-12 col-md-3">
+        {{ select("status", "Record as", form, status_options, required=True) }}
+      </div>
+      <div class="col-12 col-md-5">
+        {{ input("description", "Reason / description", form, required=True, attrs='maxlength="255" placeholder="e.g. Verified missing handover weight"') }}
+      </div>
+      <div class="col-12 col-md-2 d-grid">
+        <button class="btn btn-eco" type="submit">Apply</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<h2 class="h5 mb-2">Wallet entries</h2>
+<div class="table-responsive mb-4">
+  <table class="table align-middle">
+    <thead><tr><th>#</th><th>Date</th><th>Description</th><th>Type</th><th>Status</th><th class="text-end">Points</th><th></th></tr></thead>
+    <tbody>
+      {% for e in wallet.entries %}
+        <tr>
+          <td class="small">{{ e.id }}</td>
+          <td class="small text-nowrap">{{ e.created_at.strftime("%d %b %Y") if e.created_at else "" }}</td>
+          <td>
+            <div class="{% if e.is_reversed %}text-decoration-line-through text-body-secondary{% endif %}">{{ e.description }}</div>
+            {% if e.reference %}<div class="small text-body-secondary">Ref: {{ e.reference }}</div>{% endif %}
+            {% if e.is_reversed and e.reversal_reason %}<div class="small text-danger">Reversed: {{ e.reversal_reason }}</div>{% endif %}
+          </td>
+          <td class="small">{{ e.type_label }}</td>
+          <td>{{ status_badge(e.status) }}</td>
+          <td class="text-end fw-semibold {% if e.is_reversed %}text-decoration-line-through{% elif e.points > 0 %}text-success{% else %}text-danger{% endif %}">
+            {{ "%+d"|format(e.points) }}
+          </td>
+          <td class="text-end text-nowrap">
+            {% if e.is_pending %}
+              {{ post_button("/wallet/entries/" ~ e.id ~ "/issue", "Issue", style="outline-success", icon="check-lg") }}
+            {% endif %}
+            {% if not e.is_reversed %}
+              <button class="btn btn-sm btn-outline-danger" type="button" data-bs-toggle="collapse"
+                      data-bs-target="#rev-{{ e.id }}" aria-expanded="false">Reverse</button>
+            {% endif %}
+          </td>
+        </tr>
+        {% if not e.is_reversed %}
+          <tr class="collapse" id="rev-{{ e.id }}">
+            <td colspan="7" class="bg-body-tertiary">
+              <form method="post" action="/wallet/entries/{{ e.id }}/reverse" class="d-flex flex-wrap gap-2 align-items-center">
+                <input class="form-control form-control-sm flex-grow-1" name="reason" required maxlength="255"
+                       placeholder="Reason for reversing entry #{{ e.id }} (recorded in audit log)">
+                <button class="btn btn-sm btn-danger" type="submit">Confirm reversal</button>
+              </form>
+            </td>
+          </tr>
+        {% endif %}
+      {% else %}
+        <tr><td colspan="7" class="text-body-secondary">No entries in this wallet yet.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<h2 class="h5 mb-2">Wallet audit trail</h2>
+<div class="table-responsive">
+  <table class="table table-sm align-middle">
+    <thead><tr><th>When</th><th>Admin</th><th>Action</th><th class="text-end">Delta</th><th>Details</th></tr></thead>
+    <tbody>
+      {% for log in logs %}
+        <tr>
+          <td class="small text-nowrap">{{ log.performed_at.strftime("%d %b %Y, %H:%M") if log.performed_at else "" }}</td>
+          <td class="small">{{ log.actor.name if log.actor else "System" }}</td>
+          <td><span class="badge text-bg-light border">{{ log.action_label }}</span></td>
+          <td class="text-end small fw-semibold">{{ "%+d"|format(log.points_delta) if log.points_delta is not none else "—" }}</td>
+          <td class="small">{{ log.details }}</td>
+        </tr>
+      {% else %}
+        <tr><td colspan="5" class="text-body-secondary">No audit entries for this wallet yet.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

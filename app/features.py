@@ -49,6 +49,11 @@ FEATURES = [
         "url": "/complaints", "icon": "exclamation-circle", "roles": ("resident", "manager", "administrator"),
         "blurb": "Report a missed pickup, track review status and accept a new pickup time slot.",
     },
+    {
+        "no": 19, "title": "Eco-Points Wallet & Dispute Management", "short": "Eco-Points", "owner": "Rifa",
+        "url": "/wallet", "icon": "wallet2", "roles": ("resident", "administrator"),
+        "blurb": "View pending and officially issued eco-points, dispute incorrect entries and track audit records.",
+    },
 ]
 
 

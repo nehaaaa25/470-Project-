@@ -15,17 +15,24 @@ from sqlalchemy.orm import Session
 
 from app.database import SessionLocal
 from app.models import (
+    AuditLog,
     BinType,
     BookingStatus,
     CollectionCentre,
     ComplaintStatus,
     Collector,
+    DisputeStatus,
+    EcoPointsWallet,
     MarketplaceListing,
     MaterialCategory,
     MissedPickupComplaint,
     PickupBooking,
     PickupPlan,
     PickupType,
+    PointsDispute,
+    PointsEntry,
+    PointsEntryStatus,
+    PointsEntryType,
     PreparationInstruction,
     Resident,
     Reward,
@@ -224,6 +231,35 @@ def seed_demo_users(db: Session) -> None:
             description="Sorted bins were placed at the main gate before 8:00 AM, but no truck arrived.",
             status=ComplaintStatus.PENDING.value,
         ))
+
+    # Give the demo resident a seeded Eco-Points wallet with issued, pending, disputed, and audited entries (#19).
+    demo_admin = db.scalar(select(User).where(User.email == "admin@ecowaste.test"))
+    if demo_resident and db.scalar(select(EcoPointsWallet).where(EcoPointsWallet.resident_id == demo_resident.id)) is None:
+        wallet = EcoPointsWallet(resident_id=demo_resident.id)
+        e1 = wallet.credit(
+            80, entry_type=PointsEntryType.EARNED, status=PointsEntryStatus.ISSUED,
+            description="10 kg Plastic Bottles (PET) · Verified handover", reference="HANDOVER-101",
+        )
+        e2 = wallet.credit(
+            25, entry_type=PointsEntryType.EARNED, status=PointsEntryStatus.ISSUED,
+            description="5 kg Metal Cans · Recorded as 2.5 kg", reference="HANDOVER-102",
+        )
+        wallet.credit(
+            40, entry_type=PointsEntryType.EARNED, status=PointsEntryStatus.PENDING,
+            description="8 kg Paper & Cardboard · Awaiting centre acceptance", reference="HANDOVER-103",
+        )
+        db.add(wallet)
+        db.flush()
+        db.add(PointsDispute(
+            resident_id=demo_resident.id, entry_id=e2.id, expected_points=50,
+            reason="We weighed 5 kg of Metal Cans (10 pts/kg = 50 pts), but only 25 pts were credited.",
+            status=DisputeStatus.PENDING.value,
+        ))
+        if demo_admin is not None:
+            db.add(AuditLog.record(
+                actor=demo_admin, action="entry_issued", wallet=wallet, entry=e1, points_delta=80,
+                details="Officially issued entry #1 (+80 pts) after centre acceptance of HANDOVER-101.",
+            ))
     db.commit()
 
 

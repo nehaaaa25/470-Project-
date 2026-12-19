@@ -33,6 +33,7 @@ Shared pieces you will reuse:
 | 2 | Recyclables Marketplace & Negotiation Chat | Neha | `/marketplace` | `models/marketplace.py`, `models/chat.py`, `services/marketplace_service.py`, `services/chat_service.py`, `routers/marketplace.py`, `templates/marketplace/`, `static/js/chat.js` |
 | 3 | Nearby Recycling Centre Map | Neha | `/map` | `routers/centre_map.py` (uses `services/centre_service.py`), `templates/map/`, `static/js/centre_map.js` |
 | 9 | Missed Pickup Complaints | Esha | `/complaints` | `models/complaint.py`, `services/complaint_service.py`, `routers/complaints.py`, `templates/complaints/` |
+| 19 | Eco-Points Wallet & Dispute Management | Rifa | `/wallet` | `models/wallet.py`, `services/points_service.py`, `routers/wallet.py`, `templates/wallet/` |
 
 ### Who can do what
 
@@ -47,6 +48,7 @@ Shared pieces you will reuse:
 | #2 Marketplace | — | List recyclables (quantity, photo, price per kg), accept one offer, chat, confirm weight | — | Browse, make offers, chat, schedule pickup, record weight, pay | — | — | See all listings, close listings that break the rules |
 | #3 Centre map | Map of active centres, filter by materials, sort by distance | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | #9 Complaints | — | File complaints linked to own bookings, accept/decline offered slot, cancel pending | — | — | — | Review complaints, offer new pickup slot, resolve, reject | Same as manager |
+| #19 Eco-Points Wallet | — | View issued vs pending balance and history, dispute entries, cancel pending disputes | — | — | — | — | Inspect resident wallets, resolve/reject disputes, issue/reverse/adjust points, view audit log |
 
 ### Main business rules
 - **#4 AI waste scanner** (`/materials/scan`, any logged-in user): the user takes or uploads a photo; Google Gemini picks **one category from our own guide** (or "unknown"), and the page shows that category's bin, biodegradable/recyclable status and preparation steps from the database. The AI never writes the advice itself. Photos are checked like special-item photos, sent to Gemini and **not stored**. Login is required so visitors cannot use up the free AI quota. Code: `services/waste_scan_service.py`; tests fake the AI, so they run offline.
@@ -61,6 +63,7 @@ Shared pieces you will reuse:
 - **#2 chat:** each offer has its own negotiation chat that only the seller and that recycler can read. Messages are sent live over a WebSocket (`/marketplace/offers/<id>/chat/ws`), with a normal form as a fallback; text is limited to 1000 characters and always shown as plain text. The live part runs inside one server process, which is enough for this project.
 - **#3:** uses Leaflet with OpenStreetMap tiles. Only active centres that have coordinates appear on the map (the others are still listed). Ticking several materials shows only centres that accept **all** of them. "Use my location" sorts centres by distance and can limit them to a radius; the location stays in the browser.
 - **#9:** residents can report missed pickups linked to their own scheduled bookings whose date is on or before today (future, cancelled, unpaid, paused, or already completed bookings cannot be reported, and a booking cannot have duplicate active/resolved complaints). Managers and administrators review complaints: they can offer a replacement pickup date (1–30 days ahead) and time window, resolve directly with a note, or reject with a reason. Accepting an offered slot automatically creates a confirmed replacement `PickupBooking` and marks the complaint resolved.
+- **#19:** each resident has an `EcoPointsWallet` separating **pending** points (awaiting handover/centre confirmation) from **officially issued** points. Only officially issued points can be spent or deducted; pending points cannot be spent. Residents can dispute non-reversed entries in their own wallet. Administrators review and resolve or reject disputes, issue pending entries, reverse entries, or apply manual adjustments—every adjustment and administrative action creates an immutable `AuditLog` record.
 
 ## First-time setup (each team member)
 
@@ -125,7 +128,7 @@ python -m scripts.check_subscriptions
 ```bash
 python -m pytest
 ```
-The tests create a fresh SQLite database for each test, so they never touch MySQL. They cover login/logout and registration, access rules per role, the business rules of all 9 features (including the full marketplace deal, live chat over WebSocket, and missed-pickup complaints), and that the Alembic migrations create exactly the tables in the models. The payment gateways are replaced by fake servers, so the tests run offline and never contact bKash or SSLCommerz.
+The tests create a fresh SQLite database for each test, so they never touch MySQL. They cover login/logout and registration, access rules per role, the business rules of all 10 features (including the full marketplace deal, live chat over WebSocket, missed-pickup complaints, and eco-points wallet/disputes/audit log), and that the Alembic migrations create exactly the tables in the models. The payment gateways are replaced by fake servers, so the tests run offline and never contact bKash or SSLCommerz.
 
 ## Adding a feature (the usual loop)
 

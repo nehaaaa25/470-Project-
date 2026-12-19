@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_header, status_badge %}
+{% block title %}Eco-Points Wallets &amp; Audit{% endblock %}
+{% block content %}
+{% call page_header("Eco-Points Wallets & Disputes", "wallet2", "Inspect resident wallets, resolve points disputes, and audit every points adjustment.") %}
+  <a class="btn btn-outline-secondary btn-sm" href="/wallet/audit-log"><i class="bi bi-journal-text"></i> Audit log</a>
+  <a class="btn btn-eco btn-sm" href="/wallet/disputes">
+    <i class="bi bi-flag"></i> Disputes
+    {% if counts.pending %}<span class="badge text-bg-warning ms-1">{{ counts.pending }} pending</span>{% endif %}
+  </a>
+{% endcall %}
+
+<h2 class="h5 mb-3">Resident wallets</h2>
+<div class="table-responsive mb-4">
+  <table class="table align-middle">
+    <thead>
+      <tr>
+        <th>Resident</th>
+        <th>Type</th>
+        <th class="text-end">Issued (spendable)</th>
+        <th class="text-end">Pending</th>
+        <th class="text-end">Entries</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for r, w in rows %}
+        <tr>
+          <td>
+            <div class="fw-semibold">{{ r.name }}</div>
+            <div class="small text-body-secondary">{{ r.email }}</div>
+          </td>
+          <td class="small">{{ r.resident_type|capitalize }}</td>
+          <td class="text-end fw-semibold text-success">{{ w.issued_balance if w else 0 }} pts</td>
+          <td class="text-end text-warning-emphasis">{{ w.pending_balance if w else 0 }} pts</td>
+          <td class="text-end small">{{ w.entries|length if w else 0 }}</td>
+          <td class="text-end">
+            <a class="btn btn-sm btn-outline-secondary" href="/wallet/residents/{{ r.id }}">Manage wallet</a>
+          </td>
+        </tr>
+      {% else %}
+        <tr><td colspan="6" class="text-body-secondary">No resident accounts yet.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<div class="d-flex align-items-center justify-content-between mb-2">
+  <h2 class="h5 mb-0">Recent audit log</h2>
+  <a class="small" href="/wallet/audit-log">View all</a>
+</div>
+<div class="table-responsive">
+  <table class="table table-sm align-middle">
+    <thead>
+      <tr><th>When</th><th>Admin</th><th>Action</th><th>Resident</th><th class="text-end">Delta</th><th>Details</th></tr>
+    </thead>
+    <tbody>
+      {% for log in recent_logs %}
+        <tr>
+          <td class="small text-nowrap">{{ log.performed_at.strftime("%d %b %Y, %H:%M") if log.performed_at else "" }}</td>
+          <td class="small">{{ log.actor.name if log.actor else "System" }}</td>
+          <td><span class="badge text-bg-light border">{{ log.action_label }}</span></td>
+          <td class="small">{{ log.wallet.resident.name if log.wallet and log.wallet.resident else "—" }}</td>
+          <td class="text-end small fw-semibold">{{ "%+d"|format(log.points_delta) if log.points_delta is not none else "—" }}</td>
+          <td class="small">{{ log.details }}</td>
+        </tr>
+      {% else %}
+        <tr><td colspan="6" class="text-body-secondary">No administrative actions recorded yet.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

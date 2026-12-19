@@ -58,6 +58,15 @@ from app.models.complaint import (                                              
     ComplaintStatus,
     MissedPickupComplaint,
 )
+from app.models.wallet import (                                                            # #19 Rifa
+    AuditLog,
+    DisputeStatus,
+    EcoPointsWallet,
+    PointsDispute,
+    PointsEntry,
+    PointsEntryStatus,
+    PointsEntryType,
+)
 
 __all__ = [
     "Base", "Role", "ROLE_MODELS", "User", "Resident", "Collector", "CentreStaff",
@@ -74,4 +83,6 @@ __all__ = [
     "MarketplacePayment", "Payment", "PaymentMethod", "PaymentStatus", "PickupPayment", "Receipt",
     "SubscriptionPayment",
     "ComplaintStatus", "MissedPickupComplaint", "TIME_SLOTS", "TIME_SLOT_LABELS",
+    "AuditLog", "DisputeStatus", "EcoPointsWallet", "PointsDispute", "PointsEntry", "PointsEntryStatus",
+    "PointsEntryType",
 ]
