@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% from "_macros.html" import select, input, textarea, error_alert %}
+{% block title %}Record Household Collection{% endblock %}
+{% block content %}
+<nav aria-label="breadcrumb"><ol class="breadcrumb small">
+  <li class="breadcrumb-item"><a href="/history">Collection History</a></li>
+  <li class="breadcrumb-item active" aria-current="page">Record collection</li>
+</ol></nav>
+
+<div class="row justify-content-center">
+  <div class="col-12 col-lg-10">
+    <div class="card shadow-sm">
+      <div class="card-body p-4">
+        <h1 class="h4 mb-1">Record household waste collection</h1>
+        <p class="text-body-secondary small">Log weighed materials, quality inspection results, and eco-points for a household pickup. Properly sorted recyclable materials earn full points; contaminated or non-recyclable items earn 0 points.</p>
+        {{ error_alert(error) }}
+
+        <form method="post" action="/history/record" novalidate>
+          <div class="row g-3 mb-3">
+            <div class="col-12 col-md-6">
+              {{ select("resident_id", "Household / resident", form, residents, required=True) }}
+            </div>
+            <div class="col-12 col-md-3">
+              {{ input("collected_date", "Collection date", form, type="date", required=True) }}
+            </div>
+            <div class="col-12 col-md-3">
+              {{ select("points_status", "Points status", form, points_statuses, required=True) }}
+            </div>
+            <div class="col-12 col-md-6">
+              {{ select("booking_id", "Linked pickup booking", form, bookings, required=False, blank="— None / unscheduled —") }}
+            </div>
+            {% if not is_collector %}
+              <div class="col-12 col-md-6">
+                {{ select("collector_id", "Collector", form, collectors, required=False, blank="— Unassigned —") }}
+              </div>
+            {% endif %}
+          </div>
+
+          <h2 class="h6 mb-2">Weighed materials &amp; quality inspection</h2>
+          <div class="table-responsive mb-3">
+            <table class="table table-sm align-middle">
+              <thead>
+                <tr>
+                  <th style="width: 32%">Material category</th>
+                  <th style="width: 16%">Weight (kg)</th>
+                  <th style="width: 24%">Quality result</th>
+                  <th>Item inspection note (optional)</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for row in rows %}
+                  <tr>
+                    <td>
+                      <select class="form-select form-select-sm" name="material_id" aria-label="Material row {{ loop.index }}">
+                        <option value="">— Select material —</option>
+                        {% for mid, label in materials %}
+                          <option value="{{ mid }}" {% if row.material_id|string == mid|string %}selected{% endif %}>{{ label }}</option>
+                        {% endfor %}
+                      </select>
+                    </td>
+                    <td>
+                      <input class="form-control form-control-sm" type="number" step="0.01" min="0.01" name="weight_kg"
+                             value="{{ row.weight_kg }}" placeholder="kg" aria-label="Weight row {{ loop.index }}">
+                    </td>
+                    <td>
+                      <select class="form-select form-select-sm" name="item_quality" aria-label="Quality row {{ loop.index }}">
+                        {% for qval, qlabel in qualities %}
+                          <option value="{{ qval }}" {% if row.quality_status == qval %}selected{% endif %}>{{ qlabel }}</option>
+                        {% endfor %}
+                      </select>
+                    </td>
+                    <td>
+                      <input class="form-control form-control-sm" type="text" name="item_note" maxlength="255"
+                             value="{{ row.quality_note }}" placeholder="e.g. Clean and dry" aria-label="Note row {{ loop.index }}">
+                    </td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+
+          <div class="mb-3">
+            {{ textarea("quality_note", "Overall inspection note", form, rows=2, required=False,
+                        help="Summary feedback for the household (e.g. great sorting, or contamination details).") }}
+          </div>
+
+          <div class="d-flex gap-2 mt-4">
+            <button class="btn btn-eco" type="submit">Save collection record</button>
+            <a class="btn btn-outline-secondary" href="/history">Cancel</a>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

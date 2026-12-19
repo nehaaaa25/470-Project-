@@ -5,6 +5,7 @@ from sqlalchemy import func, select, text
 from app.dependencies import DbSession, LoggedInUser
 from app.models import (
     CollectionCentre,
+    CollectionRecord,
     ComplaintStatus,
     DisputeStatus,
     ListingStatus,
@@ -72,11 +73,12 @@ def _stats(db, user) -> list[dict]:
         counts = special_item_service.count_by_status(db, resident=user)
         plan_service.sync_resident(db, user)
         subscription = plan_service.current_subscription(db, user)
-        wallet = points_service.get_or_create_wallet(db, user)
+        history = history_service.get_history(db, user)
         return [
             {"label": "Pickup plan", "value": subscription.status.capitalize() if subscription else "Not yet",
              "url": "/plans"},
-            {"label": "Eco-points (issued)", "value": wallet.issued_balance, "url": "/wallet"},
+            {"label": "Total recycled", "value": f"{history.total_collected_kg:g} kg", "url": "/history"},
+            {"label": "Points from collections", "value": history.total_points_earned, "url": "/history"},
             {"label": "Pending requests", "value": counts["pending"], "url": "/special-items?status=pending"},
             {"label": "Approved requests", "value": counts["approved"], "url": "/special-items?status=approved"},
             {"label": "Open complaints",
@@ -113,7 +115,12 @@ def _stats(db, user) -> list[dict]:
              "url": f"/sponsors/{user.id}"},
         ]
     if role == Role.COLLECTOR:
-        return [{"label": "Your service zones", "value": len(user.zones), "url": None}]
+        return [
+            {"label": "Your service zones", "value": len(user.zones), "url": None},
+            {"label": "Collections recorded",
+             "value": _count(db, CollectionRecord, CollectionRecord.collector_id == user.id),
+             "url": "/history"},
+        ]
     return []
 
 

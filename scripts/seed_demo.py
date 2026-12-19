@@ -7,7 +7,7 @@ Run from the project folder (with .venv active), after `alembic upgrade head`:
 Safe to run again: anything that already exists (same name / email) is skipped.
 """
 import sys
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 
 from sqlalchemy import select
@@ -19,6 +19,7 @@ from app.models import (
     BinType,
     BookingStatus,
     CollectionCentre,
+    CollectionRecord,
     ComplaintStatus,
     Collector,
     DisputeStatus,
@@ -34,6 +35,7 @@ from app.models import (
     PointsEntryStatus,
     PointsEntryType,
     PreparationInstruction,
+    QualityStatus,
     Resident,
     Reward,
     RewardCommitment,

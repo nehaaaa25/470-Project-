@@ -25,6 +25,7 @@ from app.routers import (
     centre_map,
     centres,
     complaints,
+    history,
     marketplace,
     materials,
     pages,

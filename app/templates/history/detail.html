@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_header, status_badge, post_button %}
+{% block title %}Collection #{{ record.id }}{% endblock %}
+{% block content %}
+<nav aria-label="breadcrumb"><ol class="breadcrumb small">
+  <li class="breadcrumb-item"><a href="/history">Collection History</a></li>
+  {% if is_staff %}
+    <li class="breadcrumb-item"><a href="/history/residents/{{ record.resident_id }}">{{ record.resident.name }}</a></li>
+  {% endif %}
+  <li class="breadcrumb-item active" aria-current="page">Collection #{{ record.id }}</li>
+</ol></nav>
+
+{% call page_header("Collection Record #" ~ record.id, "clock-history", record.collected_at.strftime("%a %d %b %Y, %H:%M")) %}
+  {{ status_badge(record.quality_status) }}
+  {% if can_issue and not record.is_points_issued %}
+    {{ post_button("/history/records/" ~ record.id ~ "/issue-points", "Issue " ~ record.earned_points ~ " pts", style="eco", icon="check-lg") }}
+  {% endif %}
+{% endcall %}
+
+<div class="row g-4 mb-4">
+  <div class="col-12 col-lg-5">
+    <div class="card h-100">
+      <div class="card-body">
+        <h2 class="h6 mb-3">Collection summary</h2>
+        <dl class="row mb-0">
+          <dt class="col-5">Household</dt><dd class="col-7">{{ record.resident.name }}</dd>
+          <dt class="col-5">Address</dt><dd class="col-7">{{ record.resident.address }}</dd>
+          <dt class="col-5">Collected by</dt><dd class="col-7">{{ record.collector.name if record.collector else "—" }}</dd>
+          <dt class="col-5">Linked booking</dt>
+          <dd class="col-7">
+            {% if record.booking %}#{{ record.booking.id }} ({{ record.booking.scheduled_date.strftime("%d %b %Y") }} · {{ record.booking.type_label }}){% else %}—{% endif %}
+          </dd>
+          <dt class="col-5">Total weight</dt><dd class="col-7 fw-semibold">{{ "%.2f"|format(record.total_weight_kg) }} kg</dd>
+          <dt class="col-5">Earned points</dt>
+          <dd class="col-7 fw-semibold text-eco">+{{ record.earned_points }} pts {{ status_badge(record.points_status) }}</dd>
+          <dt class="col-5">Quality result</dt><dd class="col-7">{{ status_badge(record.quality_status) }}</dd>
+          {% if record.quality_note %}
+            <dt class="col-5">Inspection note</dt><dd class="col-7">{{ record.quality_note }}</dd>
+          {% endif %}
+        </dl>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-12 col-lg-7">
+    <div class="card h-100">
+      <div class="card-body">
+        <h2 class="h6 mb-3">Weighed materials &amp; item inspection</h2>
+        <div class="table-responsive">
+          <table class="table align-middle mb-0">
+            <thead>
+              <tr><th>Material</th><th>Bin</th><th class="text-end">Weight</th><th>Quality</th><th class="text-end">Points</th></tr>
+            </thead>
+            <tbody>
+              {% for item in record.items %}
+                <tr>
+                  <td>
+                    <div class="fw-semibold">{{ item.material.name }}</div>
+                    {% if item.quality_note %}<div class="small text-body-secondary">{{ item.quality_note }}</div>{% endif %}
+                  </td>
+                  <td class="small">
+                    {% if item.material.bin_type %}
+                      <span class="bin-swatch me-1" style="background: {{ item.material.bin_type.colour }}"></span>{{ item.material.bin_type.name }}
+                    {% else %}—{% endif %}
+                  </td>
+                  <td class="text-end text-nowrap">{{ "%.2f"|format(item.weight_kg) }} kg</td>
+                  <td>{{ status_badge(item.quality_status) }}</td>
+                  <td class="text-end fw-semibold text-eco">+{{ item.points_earned }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+            <tfoot>
+              <tr class="table-light">
+                <th colspan="2">Total</th>
+                <th class="text-end">{{ "%.2f"|format(record.total_weight_kg) }} kg</th>
+                <th></th>
+                <th class="text-end text-eco">+{{ record.earned_points }} pts</th>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
