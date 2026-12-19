@@ -1,16 +1,21 @@
-{# Set only_allowed = true before including to hide features the current user cannot open. #}
+{# Clean service cards without internal feature numbers or owner names.
+   Set only_allowed = true to show only features the current user can open;
+   or public_showcase = true on the home page for logged-out visitors. #}
 <div class="row g-3">
-  {% for f in FEATURES if not only_allowed or can_open(f, current_user) %}
+  {% for f in FEATURES if (not only_allowed or can_open(f, current_user)) and (not public_showcase or f.roles is none or 'resident' in f.roles) %}
     <div class="col-12 col-md-6 col-lg-4">
       <a class="card h-100 text-decoration-none feature-card" href="{{ f.url }}">
-        <div class="card-body">
-          <div class="d-flex align-items-center mb-2">
-            <i class="bi bi-{{ f.icon }} fs-3 text-eco me-2"></i>
-            <span class="badge text-bg-secondary">#{{ f.no }}</span>
+        <div class="card-body d-flex flex-column p-3">
+          <div class="d-flex align-items-start gap-3 mb-2">
+            <div class="eco-icon-box"><i class="bi bi-{{ f.icon }}"></i></div>
+            <div>
+              <h3 class="h6 card-title text-body fw-semibold mb-1">{{ f.title }}</h3>
+              <p class="card-text small text-body-secondary mb-0">{{ f.blurb }}</p>
+            </div>
           </div>
-          <h3 class="h6 card-title text-body">{{ f.title }}</h3>
-          <p class="card-text small text-body-secondary mb-1">{{ f.blurb }}</p>
-          <p class="card-text small text-body-tertiary mb-0">Owner: {{ f.owner }}</p>
+          <div class="mt-auto pt-2 text-end small fw-semibold text-eco">
+            Open <i class="bi bi-arrow-right-short"></i>
+          </div>
         </div>
       </a>
     </div>

@@ -1,19 +1,49 @@
 {% extends "base.html" %}
 {% block title %}Dashboard{% endblock %}
 {% block content %}
+<div class="hero p-4 mb-4">
+  <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+    <div>
+      <span class="badge rounded-pill bg-eco mb-2">{{ current_user.role_label }}</span>
+      <h1 class="h3 fw-bold mb-1">Hi, {{ current_user.name }}</h1>
+      <p class="text-body-secondary mb-0">Let's make a greener tomorrow together.</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+      {% if has_role(current_user, 'resident') %}
+        <a class="btn btn-eco" href="/plans"><i class="bi bi-calendar-check"></i> My pickup plan</a>
+        <a class="btn btn-eco-soft" href="/wallet"><i class="bi bi-wallet2"></i> Eco-points wallet</a>
+      {% elif has_role(current_user, 'manager', 'administrator') %}
+        <a class="btn btn-eco" href="/analytics"><i class="bi bi-graph-up-arrow"></i> Analytics</a>
+        <a class="btn btn-eco-soft" href="/complaints"><i class="bi bi-exclamation-circle"></i> Complaints</a>
+      {% elif has_role(current_user, 'collector') %}
+        <a class="btn btn-eco" href="/history/record"><i class="bi bi-plus-lg"></i> Record collection</a>
+      {% elif has_role(current_user, 'recycler') %}
+        <a class="btn btn-eco" href="/marketplace"><i class="bi bi-shop"></i> Browse marketplace</a>
+      {% elif has_role(current_user, 'sponsor') %}
+        <a class="btn btn-eco" href="/sponsors"><i class="bi bi-gift"></i> My commitments</a>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
 <div class="row g-4">
   <div class="col-12 col-lg-4">
     <div class="card">
       <div class="card-body">
-        <h1 class="h5 mb-1">Hi, {{ current_user.name }}</h1>
-        <span class="badge bg-eco mb-3">{{ current_user.role_label }}</span>
+        <div class="d-flex align-items-center gap-3 mb-3">
+          <div class="eco-avatar" style="width: 46px; height: 46px; font-size: 1.1rem;">{{ current_user.name[:1]|upper }}</div>
+          <div>
+            <div class="fw-semibold">{{ current_user.name }}</div>
+            <div class="small text-body-secondary">{{ current_user.role_label }}</div>
+          </div>
+        </div>
         <dl class="row small mb-0">
-          <dt class="col-5">Email</dt><dd class="col-7 text-break">{{ current_user.email }}</dd>
-          <dt class="col-5">Phone</dt><dd class="col-7">{{ current_user.phone or "—" }}</dd>
+          <dt class="col-5 text-body-secondary">Email</dt><dd class="col-7 text-break">{{ current_user.email }}</dd>
+          <dt class="col-5 text-body-secondary">Phone</dt><dd class="col-7">{{ current_user.phone or "—" }}</dd>
           {% for label, value in profile %}
-            <dt class="col-5">{{ label }}</dt><dd class="col-7">{{ value if value is not none else "—" }}</dd>
+            <dt class="col-5 text-body-secondary">{{ label }}</dt><dd class="col-7">{{ value if value is not none else "—" }}</dd>
           {% endfor %}
-          <dt class="col-5">Joined</dt><dd class="col-7">{{ current_user.created_at.strftime("%d %b %Y") if current_user.created_at else "—" }}</dd>
+          <dt class="col-5 text-body-secondary">Joined</dt><dd class="col-7">{{ current_user.created_at.strftime("%d %b %Y") if current_user.created_at else "—" }}</dd>
         </dl>
       </div>
     </div>
@@ -21,7 +51,7 @@
     {% if has_role(current_user, 'collector') %}
       <div class="card mt-3">
         <div class="card-body">
-          <h2 class="h6"><i class="bi bi-geo-alt text-eco"></i> Your service zones</h2>
+          <h2 class="h6 fw-semibold"><i class="bi bi-geo-alt text-eco"></i> Your service zones</h2>
           {% for z in current_user.zones %}
             <div class="mb-2">
               <strong>{{ z.name }}</strong> {% if not z.is_active %}<span class="badge text-bg-secondary">Inactive</span>{% endif %}
@@ -51,7 +81,7 @@
       </div>
     {% endif %}
 
-    <h2 class="h5 mb-3">Your features</h2>
+    <h2 class="h5 fw-semibold mb-3">Your services</h2>
     {% set only_allowed = true %}
     {% include "_feature_cards.html" %}
   </div>

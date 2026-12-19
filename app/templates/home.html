@@ -1,17 +1,115 @@
 {% extends "base.html" %}
 {% block title %}Home{% endblock %}
 {% block content %}
-<div class="p-4 p-md-5 mb-4 rounded-3 hero">
-  <h1 class="display-6 fw-semibold">Cleaner neighbourhoods, one pickup at a time</h1>
-  <p class="lead mb-4">Sort your waste, book collections, and earn eco-points for recycling.</p>
-  {% if current_user %}
-    <a class="btn btn-eco btn-lg" href="/dashboard">Go to dashboard</a>
-  {% else %}
-    <a class="btn btn-eco btn-lg me-2" href="/register">Create an account</a>
-    <a class="btn btn-outline-secondary btn-lg" href="/login">Log in</a>
-  {% endif %}
+<div class="hero p-4 p-md-5 mb-4">
+  <div class="row align-items-center g-4">
+    <div class="col-12 col-lg-7">
+      <span class="badge rounded-pill text-bg-light text-eco border border-success-subtle mb-3 px-3 py-2">
+        <i class="bi bi-leaf"></i> Smart Recycling &amp; Collection
+      </span>
+      <h1 class="display-6 fw-bold mb-2" style="color: var(--eco-text);">Reduce. Recycle. Reward.</h1>
+      <p class="lead text-body-secondary mb-4">Sort your waste properly, schedule household pickups, find nearby recycling centres, and earn eco-points for every clean handover.</p>
+      <div class="d-flex flex-wrap gap-2">
+        {% if current_user %}
+          <a class="btn btn-eco btn-lg px-4" href="/dashboard">Go to dashboard <i class="bi bi-arrow-right"></i></a>
+          <a class="btn btn-eco-soft btn-lg px-4" href="/materials">Sorting guide</a>
+        {% else %}
+          <a class="btn btn-eco btn-lg px-4" href="/register">Create an account <i class="bi bi-arrow-right"></i></a>
+          <a class="btn btn-outline-secondary btn-lg px-4 bg-white" href="/login">Log in</a>
+        {% endif %}
+      </div>
+    </div>
+    <div class="col-12 col-lg-5 text-center d-none d-md-block">
+      <svg viewBox="0 0 360 220" width="320" height="196" role="img" aria-label="EcoWaste recycling bins illustration">
+        <circle cx="245" cy="78" r="58" fill="#bce6cc" opacity="0.65"/>
+        <circle cx="245" cy="78" r="42" fill="#2b8a57" opacity="0.22"/>
+        <path d="M225 58c10-12 30-12 40 0 8 10 8 28-4 40-10 10-22 10-32 0-12-12-12-30-4-40z" fill="#3da36c" opacity="0.5"/>
+        <!-- Blue bin -->
+        <rect x="65" y="96" width="54" height="86" rx="8" fill="#2d7dd2"/>
+        <rect x="60" y="88" width="64" height="12" rx="5" fill="#1e62ab"/>
+        <circle cx="92" cy="138" r="13" fill="#ffffff" opacity="0.25"/>
+        <!-- Green bin -->
+        <rect x="133" y="86" width="58" height="96" rx="8" fill="#258a54"/>
+        <rect x="128" y="78" width="68" height="12" rx="5" fill="#19663d"/>
+        <circle cx="162" cy="134" r="14" fill="#ffffff" opacity="0.25"/>
+        <!-- Yellow bin -->
+        <rect x="205" y="96" width="54" height="86" rx="8" fill="#e5b518"/>
+        <rect x="200" y="88" width="64" height="12" rx="5" fill="#c79a0a"/>
+        <circle cx="232" cy="138" r="13" fill="#ffffff" opacity="0.3"/>
+        <!-- Ground -->
+        <rect x="36" y="182" width="288" height="8" rx="4" fill="#a8d8ba"/>
+      </svg>
+    </div>
+  </div>
 </div>
 
-<h2 class="h5 mb-3">Features</h2>
+{# Quick Actions strip #}
+<div class="mb-4">
+  <h2 class="h6 text-uppercase text-body-secondary fw-semibold mb-3" style="letter-spacing: .04em;">Quick Actions</h2>
+  <div class="row g-3 row-cols-2 row-cols-md-5">
+    <div class="col">
+      <a class="quick-action-card" href="/materials">
+        <span class="eco-icon-box"><i class="bi bi-recycle"></i></span>
+        <span>Sorting Guide</span>
+      </a>
+    </div>
+    <div class="col">
+      <a class="quick-action-card" href="/map">
+        <span class="eco-icon-box"><i class="bi bi-map"></i></span>
+        <span>Centre Map</span>
+      </a>
+    </div>
+    <div class="col">
+      <a class="quick-action-card" href="/centres">
+        <span class="eco-icon-box"><i class="bi bi-building"></i></span>
+        <span>Collection Centres</span>
+      </a>
+    </div>
+    <div class="col">
+      <a class="quick-action-card" href="/plans">
+        <span class="eco-icon-box"><i class="bi bi-calendar-check"></i></span>
+        <span>Pickup Plans</span>
+      </a>
+    </div>
+    <div class="col">
+      <a class="quick-action-card" href="/marketplace">
+        <span class="eco-icon-box"><i class="bi bi-shop"></i></span>
+        <span>Marketplace</span>
+      </a>
+    </div>
+  </div>
+</div>
+
+{# How it works #}
+<div class="row g-3 mb-4">
+  <div class="col-12 col-md-4">
+    <div class="card h-100"><div class="card-body">
+      <div class="badge rounded-pill text-bg-success-subtle text-eco mb-2">Step 1</div>
+      <h3 class="h6 fw-semibold">Sort &amp; Prepare</h3>
+      <p class="small text-body-secondary mb-0">Check which bin each item belongs in—or scan a photo with the AI waste scanner.</p>
+    </div></div>
+  </div>
+  <div class="col-12 col-md-4">
+    <div class="card h-100"><div class="card-body">
+      <div class="badge rounded-pill text-bg-success-subtle text-eco mb-2">Step 2</div>
+      <h3 class="h6 fw-semibold">Schedule or Sell</h3>
+      <p class="small text-body-secondary mb-0">Subscribe to weekly pickups, locate nearby centres, or sell bulk recyclables to verified buyers.</p>
+    </div></div>
+  </div>
+  <div class="col-12 col-md-4">
+    <div class="card h-100"><div class="card-body">
+      <div class="badge rounded-pill text-bg-success-subtle text-eco mb-2">Step 3</div>
+      <h3 class="h6 fw-semibold">Track &amp; Earn Points</h3>
+      <p class="small text-body-secondary mb-0">Monitor collected weights, quality inspection feedback, and eco-points in your wallet.</p>
+    </div></div>
+  </div>
+</div>
+
+<h2 class="h5 fw-semibold mb-3">{{ "Your Services" if current_user else "Explore Platform Services" }}</h2>
+{% if current_user %}
+  {% set only_allowed = true %}
+{% else %}
+  {% set public_showcase = true %}
+{% endif %}
 {% include "_feature_cards.html" %}
 {% endblock %}
