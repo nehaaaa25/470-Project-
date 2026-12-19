@@ -15,19 +15,25 @@ from sqlalchemy.orm import Session
 
 from app.database import SessionLocal
 from app.models import (
+    AuditLog,
     BinType,
     BookingStatus,
     CollectionCentre,
     CollectionRecord,
     ComplaintStatus,
     Collector,
+    DisputeStatus,
+    EcoPointsWallet,
     MarketplaceListing,
     MaterialCategory,
     MissedPickupComplaint,
     PickupBooking,
     PickupPlan,
     PickupType,
-    PointsIssueStatus,
+    PointsDispute,
+    PointsEntry,
+    PointsEntryStatus,
+    PointsEntryType,
     PreparationInstruction,
     QualityStatus,
     Resident,
@@ -228,44 +234,34 @@ def seed_demo_users(db: Session) -> None:
             status=ComplaintStatus.PENDING.value,
         ))
 
-    # Give the demo resident sample collection history records with weights, quality inspections, and points (#15).
-    if demo_resident and db.scalar(select(CollectionRecord).where(CollectionRecord.resident_id == demo_resident.id)) is None:
-        collector = db.scalar(select(Collector).where(Collector.email == "collector@ecowaste.test"))
-        pet = _by_name(db, MaterialCategory, "Plastic Bottles (PET)")
-        paper = _by_name(db, MaterialCategory, "Paper & Cardboard")
-        cans = _by_name(db, MaterialCategory, "Metal Cans")
-        food = _by_name(db, MaterialCategory, "Food & Garden Waste")
-        if pet and paper and cans and food:
-            r1 = CollectionRecord(
-                resident_id=demo_resident.id, collector=collector,
-                collected_at=datetime.combine(date.today() - timedelta(days=35), datetime.min.time().replace(hour=9)),
-                quality_note="Clean and well sorted.", points_status=PointsIssueStatus.ISSUED.value,
-            )
-            r1.add_item(pet, 4.5, quality_status=QualityStatus.PROPERLY_SORTED.value)
-            r1.add_item(paper, 6.0, quality_status=QualityStatus.PROPERLY_SORTED.value)
-            r1.refresh_overall_quality()
-
-            r2 = CollectionRecord(
-                resident_id=demo_resident.id, collector=collector,
-                collected_at=datetime.combine(date.today() - timedelta(days=14), datetime.min.time().replace(hour=10)),
-                quality_note="Cans were clean; some cardboard was damp.",
-                points_status=PointsIssueStatus.ISSUED.value,
-            )
-            r2.add_item(cans, 3.0, quality_status=QualityStatus.PROPERLY_SORTED.value)
-            r2.add_item(paper, 2.0, quality_status=QualityStatus.PARTIALLY_CONTAMINATED.value,
-                        quality_note="Slightly damp cardboard")
-            r2.refresh_overall_quality()
-
-            r3 = CollectionRecord(
-                resident_id=demo_resident.id, collector=collector,
-                collected_at=datetime.combine(date.today() - timedelta(days=2), datetime.min.time().replace(hour=9, minute=30)),
-                quality_note="Awaiting centre confirmation.", points_status=PointsIssueStatus.PENDING.value,
-            )
-            r3.add_item(pet, 5.0, quality_status=QualityStatus.PROPERLY_SORTED.value)
-            r3.add_item(food, 4.0, quality_status=QualityStatus.PROPERLY_SORTED.value)
-            r3.refresh_overall_quality()
-
-            db.add_all([r1, r2, r3])
+    # Give the demo resident a seeded Eco-Points wallet with issued, pending, disputed, and audited entries (#19).
+    demo_admin = db.scalar(select(User).where(User.email == "admin@ecowaste.test"))
+    if demo_resident and db.scalar(select(EcoPointsWallet).where(EcoPointsWallet.resident_id == demo_resident.id)) is None:
+        wallet = EcoPointsWallet(resident_id=demo_resident.id)
+        e1 = wallet.credit(
+            80, entry_type=PointsEntryType.EARNED, status=PointsEntryStatus.ISSUED,
+            description="10 kg Plastic Bottles (PET) · Verified handover", reference="HANDOVER-101",
+        )
+        e2 = wallet.credit(
+            25, entry_type=PointsEntryType.EARNED, status=PointsEntryStatus.ISSUED,
+            description="5 kg Metal Cans · Recorded as 2.5 kg", reference="HANDOVER-102",
+        )
+        wallet.credit(
+            40, entry_type=PointsEntryType.EARNED, status=PointsEntryStatus.PENDING,
+            description="8 kg Paper & Cardboard · Awaiting centre acceptance", reference="HANDOVER-103",
+        )
+        db.add(wallet)
+        db.flush()
+        db.add(PointsDispute(
+            resident_id=demo_resident.id, entry_id=e2.id, expected_points=50,
+            reason="We weighed 5 kg of Metal Cans (10 pts/kg = 50 pts), but only 25 pts were credited.",
+            status=DisputeStatus.PENDING.value,
+        ))
+        if demo_admin is not None:
+            db.add(AuditLog.record(
+                actor=demo_admin, action="entry_issued", wallet=wallet, entry=e1, points_delta=80,
+                details="Officially issued entry #1 (+80 pts) after centre acceptance of HANDOVER-101.",
+            ))
     db.commit()
 
 

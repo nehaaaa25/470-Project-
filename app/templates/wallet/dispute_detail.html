@@ -1,0 +1,161 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_header, status_badge, post_button %}
+{% block title %}Dispute #{{ dispute.id }}{% endblock %}
+{% block content %}
+<nav aria-label="breadcrumb"><ol class="breadcrumb small">
+  <li class="breadcrumb-item"><a href="/wallet">Eco-Points</a></li>
+  <li class="breadcrumb-item"><a href="/wallet/disputes">Disputes</a></li>
+  <li class="breadcrumb-item active" aria-current="page">Dispute #{{ dispute.id }}</li>
+</ol></nav>
+
+{% call page_header("Dispute #" ~ dispute.id, "flag", "About points entry #" ~ dispute.entry_id) %}
+  {{ status_badge(dispute.status) }}
+  {% if dispute.is_pending and dispute.resident_id == current_user.id %}
+    {{ post_button("/wallet/disputes/" ~ dispute.id ~ "/cancel", "Cancel dispute", icon="x-circle", confirm="Cancel this dispute?") }}
+  {% endif %}
+{% endcall %}
+
+<div class="row g-4">
+  <div class="col-12 col-lg-7">
+    <div class="card mb-4">
+      <div class="card-body">
+        <h2 class="h6 mb-3">Dispute details</h2>
+        <dl class="row mb-0">
+          <dt class="col-4">Resident</dt>
+          <dd class="col-8">
+            {{ dispute.resident.name }}
+            {% if reviewer %}
+              <span class="small text-body-secondary">· {{ dispute.resident.email }} · <a href="/wallet/residents/{{ dispute.resident_id }}">View wallet</a></span>
+            {% endif %}
+          </dd>
+          <dt class="col-4">Submitted</dt>
+          <dd class="col-8">{{ dispute.submitted_at.strftime("%d %b %Y, %H:%M") if dispute.submitted_at else "—" }}</dd>
+          {% if dispute.expected_points is not none %}
+            <dt class="col-4">Expected points</dt>
+            <dd class="col-8">{{ dispute.expected_points }} pts</dd>
+          {% endif %}
+          <dt class="col-4">Reason</dt>
+          <dd class="col-8" style="white-space: pre-line">{{ dispute.reason }}</dd>
+        </dl>
+      </div>
+    </div>
+
+    <div class="card mb-4">
+      <div class="card-body">
+        <h2 class="h6 mb-3"><i class="bi bi-receipt text-eco"></i> Disputed points entry</h2>
+        {% set e = dispute.entry %}
+        <dl class="row mb-0">
+          <dt class="col-4">Entry ID</dt><dd class="col-8">#{{ e.id }}</dd>
+          <dt class="col-4">Points recorded</dt><dd class="col-8 fw-semibold">{{ "%+d"|format(e.points) }} pts</dd>
+          <dt class="col-4">Entry status</dt><dd class="col-8">{{ status_badge(e.status) }}</dd>
+          <dt class="col-4">Type</dt><dd class="col-8">{{ e.type_label }}</dd>
+          <dt class="col-4">Description</dt><dd class="col-8">{{ e.description }}</dd>
+          {% if e.reference %}<dt class="col-4">Reference</dt><dd class="col-8">{{ e.reference }}</dd>{% endif %}
+          {% if reviewer %}
+            <dt class="col-4">Wallet balance</dt>
+            <dd class="col-8 small">{{ e.wallet.issued_balance }} issued · {{ e.wallet.pending_balance }} pending</dd>
+          {% endif %}
+        </dl>
+      </div>
+    </div>
+
+    {% if logs %}
+      <div class="card">
+        <div class="card-body">
+          <h2 class="h6 mb-2"><i class="bi bi-journal-check text-eco"></i> Accountability &amp; audit trail</h2>
+          <ul class="list-group list-group-flush small">
+            {% for log in logs %}
+              <li class="list-group-item px-0">
+                <div class="d-flex justify-content-between">
+                  <strong>{{ log.action_label }}</strong>
+                  <span class="text-body-secondary">{{ log.performed_at.strftime("%d %b %Y, %H:%M") if log.performed_at else "" }}</span>
+                </div>
+                <div>{{ log.details }}</div>
+                <div class="text-body-secondary">By {{ log.actor.name if log.actor else "System" }}{% if log.points_delta is not none %} · Delta {{ "%+d"|format(log.points_delta) }} pts{% endif %}</div>
+              </li>
+            {% endfor %}
+          </ul>
+        </div>
+      </div>
+    {% endif %}
+  </div>
+
+  <div class="col-12 col-lg-5">
+    {% if not dispute.is_pending %}
+      <div class="card {% if dispute.status == 'resolved' %}border-success{% elif dispute.status == 'rejected' %}border-danger{% endif %}">
+        <div class="card-body">
+          <h2 class="h6">Outcome</h2>
+          {% if dispute.status == "resolved" %}
+            <p class="mb-2">
+              This dispute has been resolved.
+              {% if dispute.adjustment_points %}
+                Adjustment applied: <strong>{{ "%+d"|format(dispute.adjustment_points) }} pts</strong>
+                {% if dispute.adjustment_entry %}(Entry #{{ dispute.adjustment_entry.id }}){% endif %}.
+              {% else %}
+                No balance adjustment was added.
+              {% endif %}
+            </p>
+          {% elif dispute.status == "rejected" %}
+            <p class="mb-2">This dispute was rejected.</p>
+          {% elif dispute.status == "cancelled" %}
+            <p class="mb-2">You cancelled this dispute.</p>
+          {% endif %}
+          {% if dispute.resolution_note %}
+            <div class="small"><strong>Note from administrator:</strong> {{ dispute.resolution_note }}</div>
+          {% endif %}
+          {% if dispute.reviewed_at %}
+            <div class="small text-body-secondary mt-2">
+              Reviewed {{ dispute.reviewed_at.strftime("%d %b %Y, %H:%M") }}
+              {% if reviewer and dispute.reviewed_by %}by {{ dispute.reviewed_by.name }}{% endif %}
+            </div>
+          {% endif %}
+        </div>
+      </div>
+    {% elif reviewer %}
+      <div class="card border-success mb-3">
+        <div class="card-body">
+          <h2 class="h6 text-success"><i class="bi bi-check-circle"></i> Resolve dispute</h2>
+          <form method="post" action="/wallet/disputes/{{ dispute.id }}/resolve">
+            <div class="mb-2">
+              <label class="form-label small" for="adjustment_points">Points adjustment (+/-, or 0 for none)</label>
+              <input class="form-control" type="number" id="adjustment_points" name="adjustment_points"
+                     value="{{ suggested_delta or '0' }}" required>
+              <div class="form-text">Creates an officially issued adjustment entry in the resident's wallet.</div>
+            </div>
+            {% if dispute.entry.is_pending %}
+              <div class="form-check mb-2">
+                <input class="form-check-input" type="checkbox" id="issue_pending" name="issue_pending" value="true">
+                <label class="form-check-label small" for="issue_pending">
+                  Also officially issue disputed pending entry #{{ dispute.entry_id }} ({{ "%+d"|format(dispute.entry.points) }} pts)
+                </label>
+              </div>
+            {% endif %}
+            <div class="mb-3">
+              <label class="form-label small" for="resolve-note">Resolution note (shown to resident &amp; logged)</label>
+              <textarea class="form-control" id="resolve-note" name="note" rows="2" required
+                        placeholder="e.g. Verified handover receipt: 5 kg Metal Cans = 50 pts; added +25 pts difference."></textarea>
+            </div>
+            <button class="btn btn-success" type="submit">Resolve &amp; record in audit log</button>
+          </form>
+        </div>
+      </div>
+
+      <div class="card border-danger">
+        <div class="card-body">
+          <h2 class="h6 text-danger"><i class="bi bi-x-circle"></i> Reject dispute</h2>
+          <form method="post" action="/wallet/disputes/{{ dispute.id }}/reject">
+            <label class="form-label small" for="reject-note">Reason (shown to resident &amp; logged)</label>
+            <textarea class="form-control mb-2" id="reject-note" name="note" rows="2" required
+                      placeholder="e.g. Confirmed handover weight was 2.5 kg, so 25 pts is accurate."></textarea>
+            <button class="btn btn-outline-danger" type="submit">Reject dispute</button>
+          </form>
+        </div>
+      </div>
+    {% else %}
+      <div class="alert alert-warning mb-0">
+        <i class="bi bi-hourglass-split"></i> Waiting for administrator review.
+      </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

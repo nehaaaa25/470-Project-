@@ -7,10 +7,12 @@ from app.models import (
     CollectionCentre,
     CollectionRecord,
     ComplaintStatus,
+    DisputeStatus,
     ListingStatus,
     MarketplaceListing,
     MissedPickupComplaint,
     OfferStatus,
+    PointsDispute,
     PurchaseOffer,
     Subscription,
     SubscriptionStatus,
@@ -22,7 +24,7 @@ from app.models import (
     SpecialItemRequest,
     Sponsor,
 )
-from app.services import chat_service, history_service, plan_service, special_item_service
+from app.services import chat_service, plan_service, points_service, special_item_service
 from app.services.auth_service import FIELD_LABELS, PROFILE_FIELDS
 from app.templating import render
 
@@ -60,6 +62,9 @@ def _stats(db, user) -> list[dict]:
                       "url": "/plans?status=paused"})
         if role == Role.ADMINISTRATOR:
             stats.append({"label": "Sponsors", "value": _count(db, Sponsor), "url": "/sponsors"})
+            stats.append({"label": "Pending points disputes",
+                          "value": _count(db, PointsDispute, PointsDispute.status == DisputeStatus.PENDING),
+                          "url": "/wallet/disputes?status=pending"})
             stats.append({"label": "Open marketplace listings",
                           "value": _count(db, MarketplaceListing, MarketplaceListing.status == ListingStatus.OPEN),
                           "url": "/marketplace?status=open"})

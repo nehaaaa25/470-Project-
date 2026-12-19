@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_header, status_badge %}
+{% block title %}My Eco-Points Wallet{% endblock %}
+{% block content %}
+{% call page_header("My Eco-Points Wallet", "wallet2", "Track officially issued points (ready to spend) and pending points awaiting verification.") %}
+  <a class="btn btn-outline-secondary btn-sm" href="/wallet/disputes">
+    <i class="bi bi-flag"></i> My disputes
+    {% if dispute_counts.pending %}<span class="badge text-bg-warning ms-1">{{ dispute_counts.pending }}</span>{% endif %}
+  </a>
+  <a class="btn btn-eco btn-sm" href="/wallet/disputes/new"><i class="bi bi-plus-lg"></i> Dispute an entry</a>
+{% endcall %}
+
+<div class="row g-3 mb-4">
+  <div class="col-6 col-lg-3">
+    <div class="card h-100 border-success">
+      <div class="card-body">
+        <div class="small text-body-secondary">Officially issued (spendable)</div>
+        <div class="fs-2 fw-bold text-success">{{ wallet.issued_balance }} <span class="fs-6 fw-normal">pts</span></div>
+        <div class="small text-body-secondary">Available for rewards</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="card h-100 border-warning">
+      <div class="card-body">
+        <div class="small text-body-secondary">Pending verification</div>
+        <div class="fs-2 fw-bold text-warning-emphasis">{{ wallet.pending_balance }} <span class="fs-6 fw-normal">pts</span></div>
+        <div class="small text-body-secondary">Cannot be spent until issued</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="card h-100">
+      <div class="card-body">
+        <div class="small text-body-secondary">Total issued earned</div>
+        <div class="fs-3 fw-semibold text-eco">{{ wallet.total_earned }} <span class="fs-6 fw-normal">pts</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="card h-100">
+      <div class="card-body">
+        <div class="small text-body-secondary">Total redeemed / deducted</div>
+        <div class="fs-3 fw-semibold">{{ wallet.total_spent }} <span class="fs-6 fw-normal">pts</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+  <h2 class="h5 mb-0">Points history</h2>
+  <ul class="nav nav-pills small">
+    <li class="nav-item"><a class="nav-link {% if not status %}active{% endif %}" href="/wallet">All</a></li>
+    {% for s in ["issued", "pending", "reversed"] %}
+      <li class="nav-item"><a class="nav-link {% if status == s %}active{% endif %}" href="/wallet?status={{ s }}">{{ s|capitalize }}</a></li>
+    {% endfor %}
+  </ul>
+</div>
+
+<div class="table-responsive">
+  <table class="table align-middle">
+    <thead>
+      <tr>
+        <th>#</th>
+        <th>Date</th>
+        <th>Description</th>
+        <th>Type</th>
+        <th>Status</th>
+        <th class="text-end">Points</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for e in entries %}
+        <tr class="{% if e.is_reversed %}text-body-secondary{% endif %}">
+          <td class="small">{{ e.id }}</td>
+          <td class="small text-nowrap">{{ e.created_at.strftime("%d %b %Y") if e.created_at else "" }}</td>
+          <td>
+            <div class="{% if e.is_reversed %}text-decoration-line-through{% endif %}">{{ e.description }}</div>
+            {% if e.reference %}<div class="small text-body-secondary">Ref: {{ e.reference }}</div>{% endif %}
+            {% if e.is_reversed and e.reversal_reason %}
+              <div class="small text-danger">Reversed: {{ e.reversal_reason }}</div>
+            {% endif %}
+          </td>
+          <td class="small">{{ e.type_label }}</td>
+          <td>{{ status_badge(e.status) }}</td>
+          <td class="text-end fw-semibold text-nowrap {% if e.is_reversed %}text-decoration-line-through{% elif e.points > 0 %}text-success{% else %}text-danger{% endif %}">
+            {{ "%+d"|format(e.points) }}
+          </td>
+          <td class="text-end text-nowrap">
+            {% if e.has_open_dispute %}
+              <a class="btn btn-sm btn-outline-warning" href="/wallet/disputes">Dispute pending</a>
+            {% elif not e.is_reversed %}
+              <a class="btn btn-sm btn-outline-secondary" href="/wallet/disputes/new?entry_id={{ e.id }}">Dispute</a>
+            {% endif %}
+          </td>
+        </tr>
+      {% else %}
+        <tr><td colspan="7" class="text-body-secondary">No points entries{% if status %} with status “{{ status }}”{% endif %} yet.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

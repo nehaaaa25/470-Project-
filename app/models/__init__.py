@@ -58,15 +58,15 @@ from app.models.complaint import (                                              
     ComplaintStatus,
     MissedPickupComplaint,
 )
-from app.models.history import (                                                           # #15 Nowrin
-    AcceptanceStatus,
-    CollectionHistory,
-    CollectionRecord,
-    CollectionRecordItem,
-    PointsIssueStatus,
-    QualityStatus,
+from app.models.wallet import (                                                            # #19 Rifa
+    AuditLog,
+    DisputeStatus,
+    EcoPointsWallet,
+    PointsDispute,
+    PointsEntry,
+    PointsEntryStatus,
+    PointsEntryType,
 )
-from app.models.analytics import AnalyticsDashboard                                          # #13 Nowrin
 
 __all__ = [
     "Base", "Role", "ROLE_MODELS", "User", "Resident", "Collector", "CentreStaff",
@@ -83,7 +83,6 @@ __all__ = [
     "MarketplacePayment", "Payment", "PaymentMethod", "PaymentStatus", "PickupPayment", "Receipt",
     "SubscriptionPayment",
     "ComplaintStatus", "MissedPickupComplaint", "TIME_SLOTS", "TIME_SLOT_LABELS",
-    "AcceptanceStatus", "CollectionHistory", "CollectionRecord", "CollectionRecordItem", "PointsIssueStatus",
-    "QualityStatus",
-    "AnalyticsDashboard",
+    "AuditLog", "DisputeStatus", "EcoPointsWallet", "PointsDispute", "PointsEntry", "PointsEntryStatus",
+    "PointsEntryType",
 ]
