@@ -1,0 +1,243 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_header, status_badge %}
+{% block title %}{{ resident.name ~ "'s Collection History" if viewing_as_staff else "My Collection History" }}{% endblock %}
+{% block content %}
+{% if viewing_as_staff %}
+  <nav aria-label="breadcrumb"><ol class="breadcrumb small">
+    <li class="breadcrumb-item"><a href="/history">Collection History</a></li>
+    <li class="breadcrumb-item active" aria-current="page">{{ resident.name }}</li>
+  </ol></nav>
+  {% call page_header(resident.name ~ "'s Collection History", "clock-history", resident.address) %}
+    <a class="btn btn-eco btn-sm" href="/history/record?resident_id={{ resident.id }}"><i class="bi bi-plus-lg"></i> Record collection</a>
+  {% endcall %}
+{% else %}
+  {% call page_header("Household Waste Collection History", "clock-history", "Track your pickups, collected weights, quality inspection results, and recycling progress.") %}
+    <a class="btn btn-outline-secondary btn-sm" href="/plans"><i class="bi bi-calendar-check"></i> Pickup plans</a>
+    <a class="btn btn-outline-secondary btn-sm" href="/materials"><i class="bi bi-recycle"></i> Sorting guide</a>
+  {% endcall %}
+{% endif %}
+
+{# ---------- Progress summary cards ---------- #}
+<div class="row g-3 mb-4">
+  <div class="col-6 col-lg-3">
+    <div class="card h-100">
+      <div class="card-body">
+        <div class="small text-body-secondary">Recorded collections</div>
+        <div class="fs-2 fw-bold text-eco">{{ history.total_pickups }}</div>
+        <div class="small text-body-secondary">{{ bookings|length }} total booking(s)</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="card h-100 border-success">
+      <div class="card-body">
+        <div class="small text-body-secondary">Total waste collected</div>
+        <div class="fs-2 fw-bold text-success">{{ "%.2f"|format(history.total_collected_kg) }} <span class="fs-6 fw-normal">kg</span></div>
+        <div class="small text-body-secondary">{{ history.recycling_rate }}% recyclable materials</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="card h-100">
+      <div class="card-body">
+        <div class="small text-body-secondary">Eco-points earned</div>
+        <div class="fs-2 fw-bold text-eco">{{ history.total_points_earned }} <span class="fs-6 fw-normal">pts</span></div>
+        <div class="small text-body-secondary">{{ history.issued_points }} issued · {{ history.pending_points }} pending</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="card h-100">
+      <div class="card-body">
+        <div class="small text-body-secondary">Clean sorting rate</div>
+        <div class="fs-2 fw-bold">{{ history.clean_sorting_rate }}%</div>
+        <div class="progress mt-1" style="height: 6px;">
+          <div class="progress-bar bg-success" role="progressbar" style="width: {{ history.clean_sorting_rate }}%"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+{# ---------- Recycling participation & progress ---------- #}
+<div class="row g-4 mb-4">
+  <div class="col-12 col-lg-6">
+    <div class="card h-100">
+      <div class="card-body">
+        <h2 class="h6 mb-3"><i class="bi bi-bar-chart text-eco"></i> Material breakdown</h2>
+        {% if breakdown %}
+          {% for m in breakdown %}
+            <div class="mb-3">
+              <div class="d-flex justify-content-between small mb-1">
+                <span>
+                  <span class="bin-swatch me-1" style="background: {{ m.colour }}"></span>
+                  <strong>{{ m.name }}</strong>
+                  {% if not m.is_recyclable %}<span class="badge text-bg-light border">Non-recyclable</span>{% endif %}
+                </span>
+                <span>{{ "%.2f"|format(m.weight_kg) }} kg · {{ m.points }} pts ({{ m.share_pct }}%)</span>
+              </div>
+              <div class="progress" style="height: 8px;">
+                <div class="progress-bar" role="progressbar" style="width: {{ m.share_pct }}%; background-color: {{ m.colour }};"></div>
+              </div>
+            </div>
+          {% endfor %}
+        {% else %}
+          <p class="small text-body-secondary mb-0">No weighed waste collections recorded yet.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div class="col-12 col-lg-6">
+    <div class="card h-100">
+      <div class="card-body">
+        <h2 class="h6 mb-3"><i class="bi bi-graph-up-arrow text-eco"></i> Monthly recycling progress</h2>
+        {% if monthly %}
+          <canvas id="historyProgressChart" height="170" aria-label="Monthly waste collected and eco-points"></canvas>
+        {% else %}
+          <p class="small text-body-secondary mb-0">Monthly weight and eco-points progress will appear once collections are recorded.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+{# ---------- Collection & quality inspection records ---------- #}
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+  <h2 class="h5 mb-0">Collection &amp; quality inspection history</h2>
+  <form method="get" action="{{ '/history/residents/' ~ resident.id if viewing_as_staff else '/history' }}" class="d-flex flex-wrap gap-2 align-items-center">
+    <select class="form-select form-select-sm" name="quality" aria-label="Filter by quality result" onchange="this.form.submit()">
+      <option value="">All quality results</option>
+      {% for q in qualities %}
+        <option value="{{ q.value }}" {% if quality == q.value %}selected{% endif %}>{{ q.label }}</option>
+      {% endfor %}
+    </select>
+    <select class="form-select form-select-sm" name="material_id" aria-label="Filter by material" onchange="this.form.submit()">
+      <option value="">All materials</option>
+      {% for m in materials %}
+        <option value="{{ m.id }}" {% if material_id == m.id %}selected{% endif %}>{{ m.name }}</option>
+      {% endfor %}
+    </select>
+    {% if quality or material_id %}
+      <a class="btn btn-sm btn-outline-secondary" href="{{ '/history/residents/' ~ resident.id if viewing_as_staff else '/history' }}">Reset</a>
+    {% endif %}
+  </form>
+</div>
+
+<div class="table-responsive mb-4">
+  <table class="table align-middle">
+    <thead>
+      <tr>
+        <th>#</th>
+        <th>Collected</th>
+        <th>Materials &amp; weights</th>
+        <th class="text-end">Total kg</th>
+        <th>Quality inspection</th>
+        <th class="text-end">Earned points</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for r in records %}
+        <tr>
+          <td class="small">{{ r.id }}</td>
+          <td class="small text-nowrap">
+            <div>{{ r.collected_at.strftime("%d %b %Y") }}</div>
+            {% if r.collector %}<div class="text-body-secondary">{{ r.collector.name }}</div>{% endif %}
+          </td>
+          <td class="small">
+            {% for item in r.items %}
+              <span class="badge text-bg-light border me-1 mb-1">
+                {{ item.material.name }}: {{ "%.2f"|format(item.weight_kg) }} kg
+              </span>
+            {% endfor %}
+          </td>
+          <td class="text-end fw-semibold text-nowrap">{{ "%.2f"|format(r.total_weight_kg) }} kg</td>
+          <td>
+            {{ status_badge(r.quality_status) }}
+            {% if r.quality_note %}
+              <div class="small text-body-secondary text-truncate" style="max-width: 15rem">{{ r.quality_note }}</div>
+            {% endif %}
+          </td>
+          <td class="text-end text-nowrap">
+            <div class="fw-semibold text-eco">+{{ r.earned_points }} pts</div>
+            <div>{{ status_badge(r.points_status) }}</div>
+          </td>
+          <td class="text-end">
+            <a class="btn btn-sm btn-outline-secondary" href="/history/records/{{ r.id }}">Details</a>
+          </td>
+        </tr>
+      {% else %}
+        <tr><td colspan="7" class="text-body-secondary">
+          No collection records{% if quality or material_id %} matching the selected filter{% endif %} yet.
+        </td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+{# ---------- Pickup booking history ---------- #}
+<h2 class="h5 mb-2">Pickup booking history</h2>
+<div class="table-responsive">
+  <table class="table table-sm align-middle">
+    <thead><tr><th>#</th><th>Scheduled date</th><th>Type</th><th>Address</th><th>Notes</th><th>Status</th></tr></thead>
+    <tbody>
+      {% for b in bookings %}
+        <tr>
+          <td class="small">{{ b.id }}</td>
+          <td class="small text-nowrap">{{ b.scheduled_date.strftime("%a %d %b %Y") }}</td>
+          <td class="small">{{ b.type_label }}</td>
+          <td class="small">{{ b.address }}</td>
+          <td class="small text-body-secondary">{{ b.notes or "—" }}</td>
+          <td>{{ status_badge(b.status) }}</td>
+        </tr>
+      {% else %}
+        <tr><td colspan="6" class="text-body-secondary">No pickup bookings yet.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}
+
+{% block scripts %}
+{% if monthly %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<script>
+  const monthlyData = {{ monthly | tojson }};
+  const canvas = document.getElementById("historyProgressChart");
+  if (canvas && typeof Chart !== "undefined") {
+    new Chart(canvas, {
+      type: "bar",
+      data: {
+        labels: monthlyData.map(m => m.label),
+        datasets: [
+          {
+            label: "Collected (kg)",
+            data: monthlyData.map(m => m.weight_kg),
+            backgroundColor: "rgba(46, 125, 79, 0.75)",
+            borderRadius: 4,
+            yAxisID: "y",
+          },
+          {
+            label: "Eco-points",
+            data: monthlyData.map(m => m.points),
+            type: "line",
+            borderColor: "#1e6fd9",
+            backgroundColor: "#1e6fd9",
+            tension: 0.25,
+            yAxisID: "y1",
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        scales: {
+          y: { beginAtZero: true, title: { display: true, text: "Weight (kg)" } },
+          y1: { beginAtZero: true, position: "right", grid: { drawOnChartArea: false }, title: { display: true, text: "Points" } }
+        }
+      }
+    });
+  }
+</script>
+{% endif %}
+{% endblock %}

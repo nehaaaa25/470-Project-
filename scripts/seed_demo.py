@@ -7,7 +7,7 @@ Run from the project folder (with .venv active), after `alembic upgrade head`:
 Safe to run again: anything that already exists (same name / email) is skipped.
 """
 import sys
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 
 from sqlalchemy import select
@@ -18,6 +18,7 @@ from app.models import (
     BinType,
     BookingStatus,
     CollectionCentre,
+    CollectionRecord,
     ComplaintStatus,
     Collector,
     MarketplaceListing,
@@ -26,7 +27,9 @@ from app.models import (
     PickupBooking,
     PickupPlan,
     PickupType,
+    PointsIssueStatus,
     PreparationInstruction,
+    QualityStatus,
     Resident,
     Reward,
     RewardCommitment,
@@ -224,6 +227,45 @@ def seed_demo_users(db: Session) -> None:
             description="Sorted bins were placed at the main gate before 8:00 AM, but no truck arrived.",
             status=ComplaintStatus.PENDING.value,
         ))
+
+    # Give the demo resident sample collection history records with weights, quality inspections, and points (#15).
+    if demo_resident and db.scalar(select(CollectionRecord).where(CollectionRecord.resident_id == demo_resident.id)) is None:
+        collector = db.scalar(select(Collector).where(Collector.email == "collector@ecowaste.test"))
+        pet = _by_name(db, MaterialCategory, "Plastic Bottles (PET)")
+        paper = _by_name(db, MaterialCategory, "Paper & Cardboard")
+        cans = _by_name(db, MaterialCategory, "Metal Cans")
+        food = _by_name(db, MaterialCategory, "Food & Garden Waste")
+        if pet and paper and cans and food:
+            r1 = CollectionRecord(
+                resident_id=demo_resident.id, collector=collector,
+                collected_at=datetime.combine(date.today() - timedelta(days=35), datetime.min.time().replace(hour=9)),
+                quality_note="Clean and well sorted.", points_status=PointsIssueStatus.ISSUED.value,
+            )
+            r1.add_item(pet, 4.5, quality_status=QualityStatus.PROPERLY_SORTED.value)
+            r1.add_item(paper, 6.0, quality_status=QualityStatus.PROPERLY_SORTED.value)
+            r1.refresh_overall_quality()
+
+            r2 = CollectionRecord(
+                resident_id=demo_resident.id, collector=collector,
+                collected_at=datetime.combine(date.today() - timedelta(days=14), datetime.min.time().replace(hour=10)),
+                quality_note="Cans were clean; some cardboard was damp.",
+                points_status=PointsIssueStatus.ISSUED.value,
+            )
+            r2.add_item(cans, 3.0, quality_status=QualityStatus.PROPERLY_SORTED.value)
+            r2.add_item(paper, 2.0, quality_status=QualityStatus.PARTIALLY_CONTAMINATED.value,
+                        quality_note="Slightly damp cardboard")
+            r2.refresh_overall_quality()
+
+            r3 = CollectionRecord(
+                resident_id=demo_resident.id, collector=collector,
+                collected_at=datetime.combine(date.today() - timedelta(days=2), datetime.min.time().replace(hour=9, minute=30)),
+                quality_note="Awaiting centre confirmation.", points_status=PointsIssueStatus.PENDING.value,
+            )
+            r3.add_item(pet, 5.0, quality_status=QualityStatus.PROPERLY_SORTED.value)
+            r3.add_item(food, 4.0, quality_status=QualityStatus.PROPERLY_SORTED.value)
+            r3.refresh_overall_quality()
+
+            db.add_all([r1, r2, r3])
     db.commit()
 
 

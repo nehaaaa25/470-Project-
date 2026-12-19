@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_header, status_badge %}
+{% block title %}Household Collection History{% endblock %}
+{% block content %}
+{% call page_header("Household Waste Collection History", "clock-history", "Record household waste collections with weights, quality inspection results, and earned points.") %}
+  <a class="btn btn-eco btn-sm" href="/history/record"><i class="bi bi-plus-lg"></i> Record collection</a>
+{% endcall %}
+
+<h2 class="h5 mb-3">Households</h2>
+<div class="table-responsive mb-4">
+  <table class="table align-middle">
+    <thead>
+      <tr>
+        <th>Household</th>
+        <th class="text-end">Collections</th>
+        <th class="text-end">Total weight</th>
+        <th class="text-end">Points earned</th>
+        <th class="text-end">Clean sorting</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for s in summaries %}
+        <tr>
+          <td>
+            <div class="fw-semibold">{{ s.resident.name }}</div>
+            <div class="small text-body-secondary">{{ s.resident.address }}</div>
+          </td>
+          <td class="text-end">{{ s.collections }}</td>
+          <td class="text-end fw-semibold">{{ "%.2f"|format(s.total_kg) }} kg</td>
+          <td class="text-end text-eco fw-semibold">{{ s.points }} pts</td>
+          <td class="text-end">{{ s.clean_rate }}%</td>
+          <td class="text-end text-nowrap">
+            <a class="btn btn-sm btn-outline-secondary" href="/history/residents/{{ s.resident.id }}">History</a>
+            <a class="btn btn-sm btn-outline-success" href="/history/record?resident_id={{ s.resident.id }}">Record</a>
+          </td>
+        </tr>
+      {% else %}
+        <tr><td colspan="6" class="text-body-secondary">No resident accounts yet.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<h2 class="h5 mb-2">Recent collection records</h2>
+<div class="table-responsive">
+  <table class="table table-sm align-middle">
+    <thead>
+      <tr><th>#</th><th>Date</th><th>Household</th><th>Collector</th><th class="text-end">Weight</th><th>Quality</th><th class="text-end">Points</th><th></th></tr>
+    </thead>
+    <tbody>
+      {% for r in recent_records %}
+        <tr>
+          <td class="small">{{ r.id }}</td>
+          <td class="small text-nowrap">{{ r.collected_at.strftime("%d %b %Y") }}</td>
+          <td class="small">{{ r.resident.name }}</td>
+          <td class="small">{{ r.collector.name if r.collector else "—" }}</td>
+          <td class="text-end small fw-semibold">{{ "%.2f"|format(r.total_weight_kg) }} kg</td>
+          <td>{{ status_badge(r.quality_status) }}</td>
+          <td class="text-end small">+{{ r.earned_points }} pts {{ status_badge(r.points_status) }}</td>
+          <td class="text-end"><a class="btn btn-sm btn-outline-secondary" href="/history/records/{{ r.id }}">View</a></td>
+        </tr>
+      {% else %}
+        <tr><td colspan="8" class="text-body-secondary">No collection records recorded yet.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

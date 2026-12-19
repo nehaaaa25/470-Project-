@@ -49,6 +49,11 @@ FEATURES = [
         "url": "/complaints", "icon": "exclamation-circle", "roles": ("resident", "manager", "administrator"),
         "blurb": "Report a missed pickup, track review status and accept a new pickup time slot.",
     },
+    {
+        "no": 15, "title": "Household Waste Collection History", "short": "History", "owner": "Nowrin",
+        "url": "/history", "icon": "clock-history", "roles": ("resident", "collector", "manager", "administrator"),
+        "blurb": "View pickup history, collected material weights, quality inspection results and earned points.",
+    },
 ]
 
 

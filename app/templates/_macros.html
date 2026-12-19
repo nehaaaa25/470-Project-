@@ -86,7 +86,9 @@
                     "open": "success", "reserved": "info", "sold": "dark", "closed": "secondary",
                     "accepted": "success", "withdrawn": "secondary",
                     "weight_recorded": "info", "weight_confirmed": "primary",
-                    "slot_offered": "info", "resolved": "success"} %}
+                    "slot_offered": "info", "resolved": "success",
+                    "properly_sorted": "success", "partially_contaminated": "warning", "contaminated": "danger",
+                    "issued": "success"} %}
   <span class="badge text-bg-{{ colours.get(status, 'secondary') }}">{{ status|replace('_', ' ')|capitalize }}</span>
 {%- endmacro %}
 

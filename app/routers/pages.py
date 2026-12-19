@@ -5,6 +5,7 @@ from sqlalchemy import func, select, text
 from app.dependencies import DbSession, LoggedInUser
 from app.models import (
     CollectionCentre,
+    CollectionRecord,
     ComplaintStatus,
     ListingStatus,
     MarketplaceListing,
@@ -21,7 +22,7 @@ from app.models import (
     SpecialItemRequest,
     Sponsor,
 )
-from app.services import chat_service, plan_service, special_item_service
+from app.services import chat_service, history_service, plan_service, special_item_service
 from app.services.auth_service import FIELD_LABELS, PROFILE_FIELDS
 from app.templating import render
 
@@ -67,9 +68,12 @@ def _stats(db, user) -> list[dict]:
         counts = special_item_service.count_by_status(db, resident=user)
         plan_service.sync_resident(db, user)
         subscription = plan_service.current_subscription(db, user)
+        history = history_service.get_history(db, user)
         return [
             {"label": "Pickup plan", "value": subscription.status.capitalize() if subscription else "Not yet",
              "url": "/plans"},
+            {"label": "Total recycled", "value": f"{history.total_collected_kg:g} kg", "url": "/history"},
+            {"label": "Points from collections", "value": history.total_points_earned, "url": "/history"},
             {"label": "Pending requests", "value": counts["pending"], "url": "/special-items?status=pending"},
             {"label": "Approved requests", "value": counts["approved"], "url": "/special-items?status=approved"},
             {"label": "Open complaints",
@@ -106,7 +110,12 @@ def _stats(db, user) -> list[dict]:
              "url": f"/sponsors/{user.id}"},
         ]
     if role == Role.COLLECTOR:
-        return [{"label": "Your service zones", "value": len(user.zones), "url": None}]
+        return [
+            {"label": "Your service zones", "value": len(user.zones), "url": None},
+            {"label": "Collections recorded",
+             "value": _count(db, CollectionRecord, CollectionRecord.collector_id == user.id),
+             "url": "/history"},
+        ]
     return []
 
 
