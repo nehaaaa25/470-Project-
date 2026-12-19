@@ -26,8 +26,14 @@
             <div class="col-12 col-md-3">
               {{ select("points_status", "Points status", form, points_statuses, required=True) }}
             </div>
-            <div class="col-12 col-md-6">
+            <div class="col-12 col-md-4">
               {{ select("booking_id", "Linked pickup booking", form, bookings, required=False, blank="— None / unscheduled —") }}
+            </div>
+            <div class="col-12 col-md-4">
+              {{ select("zone_id", "Service area / zone", form, zones, required=False, blank="— Unassigned —") }}
+            </div>
+            <div class="col-12 col-md-4">
+              {{ select("centre_id", "Collection centre", form, centres, required=False, blank="— Not transferred yet —") }}
             </div>
             {% if not is_collector %}
               <div class="col-12 col-md-6">

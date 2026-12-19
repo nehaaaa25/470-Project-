@@ -17,7 +17,9 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 from app.models import (
+    AcceptanceStatus,
     BookingStatus,
+    CollectionCentre,
     CollectionHistory,
     CollectionRecord,
     CollectionRecordItem,
@@ -28,6 +30,7 @@ from app.models import (
     QualityStatus,
     Resident,
     Role,
+    ServiceZone,
     User,
 )
 from app.services import validation as v
@@ -67,6 +70,8 @@ def get_history(db: Session, resident: Resident) -> CollectionHistory:
                 .selectinload(MaterialCategory.bin_type),
                 selectinload(CollectionRecord.collector),
                 selectinload(CollectionRecord.booking),
+                selectinload(CollectionRecord.zone),
+                selectinload(CollectionRecord.centre),
                 selectinload(CollectionRecord.recorded_by),
             )
             .order_by(CollectionRecord.collected_at.desc(), CollectionRecord.id.desc())
@@ -101,6 +106,8 @@ def get_record(db: Session, record_id: int) -> CollectionRecord | None:
             selectinload(CollectionRecord.resident),
             selectinload(CollectionRecord.collector),
             selectinload(CollectionRecord.booking),
+            selectinload(CollectionRecord.zone),
+            selectinload(CollectionRecord.centre),
             selectinload(CollectionRecord.recorded_by),
             selectinload(CollectionRecord.items)
             .selectinload(CollectionRecordItem.material)
@@ -174,9 +181,12 @@ def record_collection(
     resident_id: str | int,
     collected_date: str,
     booking_id: str = "",
+    zone_id: str = "",
+    centre_id: str = "",
     collector_id: str = "",
     quality_note: str = "",
     points_status: str = PointsIssueStatus.ISSUED.value,
+    acceptance_status: str = "",
     items_data: list[dict],
     today: date | None = None,
 ) -> CollectionRecord:
@@ -200,6 +210,20 @@ def record_collection(
         if booking is None or booking.resident_id != resident.id:
             raise ServiceError("The selected pickup booking does not belong to this household.")
 
+    zone: ServiceZone | None = None
+    if str(zone_id or "").strip():
+        zid = v.integer(zone_id, "Service zone")
+        zone = db.get(ServiceZone, zid)
+        if zone is None:
+            raise ServiceError("Please choose a valid service zone.")
+
+    centre: CollectionCentre | None = None
+    if str(centre_id or "").strip():
+        cid_centre = v.integer(centre_id, "Collection centre")
+        centre = db.get(CollectionCentre, cid_centre)
+        if centre is None:
+            raise ServiceError("Please choose a valid collection centre.")
+
     collector: Collector | None = None
     if actor.role == Role.COLLECTOR:
         collector = db.get(Collector, actor.id)
@@ -212,6 +236,13 @@ def record_collection(
     p_status = PointsIssueStatus(
         v.choice(points_status, "Points status", [s.value for s in PointsIssueStatus])
     )
+    if str(acceptance_status or "").strip():
+        a_status = AcceptanceStatus(
+            v.choice(acceptance_status, "Acceptance status", [s.value for s in AcceptanceStatus])
+        )
+    else:
+        a_status = AcceptanceStatus.PENDING if p_status == PointsIssueStatus.PENDING else AcceptanceStatus.ACCEPTED
+
     clean_note = v.text(quality_note, "Inspection note", required=False, max_len=2000)
 
     if not items_data:
@@ -220,10 +251,13 @@ def record_collection(
     record = CollectionRecord(
         resident_id=resident.id,
         booking=booking,
+        zone=zone,
+        centre=centre,
         collector=collector,
         recorded_by=actor,
         collected_at=datetime.combine(c_day, datetime.now().time().replace(microsecond=0)),
         quality_note=clean_note,
+        acceptance_status=a_status.value,
         points_status=p_status.value,
     )
 
@@ -247,9 +281,24 @@ def record_collection(
             )
         )
         item_note = v.text(raw.get("quality_note"), f"Item note (row {idx})", required=False, max_len=255)
-        record.add_item(material, weight, quality_status=q_status.value, quality_note=item_note)
+        accepted_kg = None
+        if raw.get("accepted_weight_kg") is not None and str(raw.get("accepted_weight_kg")).strip() != "":
+            accepted_kg = v.number(
+                raw.get("accepted_weight_kg"),
+                f"Accepted weight in kg (row {idx})",
+                min_value=0,
+                max_value=weight,
+            )
+        record.add_item(
+            material,
+            weight,
+            quality_status=q_status.value,
+            quality_note=item_note,
+            accepted_weight_kg=accepted_kg,
+        )
 
     record.refresh_overall_quality()
+    record.refresh_acceptance_status()
     if booking is not None and booking.status == BookingStatus.SCHEDULED:
         booking.status = BookingStatus.COMPLETED.value
 

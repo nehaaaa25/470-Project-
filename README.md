@@ -34,6 +34,8 @@ Shared pieces you will reuse:
 | 3 | Nearby Recycling Centre Map | Neha | `/map` | `routers/centre_map.py` (uses `services/centre_service.py`), `templates/map/`, `static/js/centre_map.js` |
 | 9 | Missed Pickup Complaints | Esha | `/complaints` | `models/complaint.py`, `services/complaint_service.py`, `routers/complaints.py`, `templates/complaints/` |
 | 19 | Eco-Points Wallet & Dispute Management | Rifa | `/wallet` | `models/wallet.py`, `services/points_service.py`, `routers/wallet.py`, `templates/wallet/` |
+| 15 | Household Waste Collection History | Nowrin | `/history` | `models/history.py`, `services/history_service.py`, `routers/history.py`, `templates/history/` |
+| 13 | Environmental Impact & Collection Analytics Dashboard | Nowrin | `/analytics` | `models/analytics.py`, `services/analytics_service.py`, `routers/analytics.py`, `templates/analytics/` |
 
 ### Who can do what
 
@@ -49,6 +51,8 @@ Shared pieces you will reuse:
 | #3 Centre map | Map of active centres, filter by materials, sort by distance | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | #9 Complaints | — | File complaints linked to own bookings, accept/decline offered slot, cancel pending | — | — | — | Review complaints, offer new pickup slot, resolve, reject | Same as manager |
 | #19 Eco-Points Wallet | — | View issued vs pending balance and history, dispute entries, cancel pending disputes | — | — | — | — | Inspect resident wallets, resolve/reject disputes, issue/reverse/adjust points, view audit log |
+| #15 Collection History | — | View own pickup history, weights, quality results, points and progress | Record collections, view households | — | — | Record collections, view households, issue pending points | Same as manager |
+| #13 Analytics Dashboard | — | — | — | — | — | View collected vs accepted charts, area sorting & participation insights, trace totals to handovers | Same as manager |
 
 ### Main business rules
 - **#4 AI waste scanner** (`/materials/scan`, any logged-in user): the user takes or uploads a photo; Google Gemini picks **one category from our own guide** (or "unknown"), and the page shows that category's bin, biodegradable/recyclable status and preparation steps from the database. The AI never writes the advice itself. Photos are checked like special-item photos, sent to Gemini and **not stored**. Login is required so visitors cannot use up the free AI quota. Code: `services/waste_scan_service.py`; tests fake the AI, so they run offline.
@@ -64,6 +68,8 @@ Shared pieces you will reuse:
 - **#3:** uses Leaflet with OpenStreetMap tiles. Only active centres that have coordinates appear on the map (the others are still listed). Ticking several materials shows only centres that accept **all** of them. "Use my location" sorts centres by distance and can limit them to a radius; the location stays in the browser.
 - **#9:** residents can report missed pickups linked to their own scheduled bookings whose date is on or before today (future, cancelled, unpaid, paused, or already completed bookings cannot be reported, and a booking cannot have duplicate active/resolved complaints). Managers and administrators review complaints: they can offer a replacement pickup date (1–30 days ahead) and time window, resolve directly with a note, or reject with a reason. Accepting an offered slot automatically creates a confirmed replacement `PickupBooking` and marks the complaint resolved.
 - **#19:** each resident has an `EcoPointsWallet` separating **pending** points (awaiting handover/centre confirmation) from **officially issued** points. Only officially issued points can be spent or deducted; pending points cannot be spent. Residents can dispute non-reversed entries in their own wallet. Administrators review and resolve or reject disputes, issue pending entries, reverse entries, or apply manual adjustments—every adjustment and administrative action creates an immutable `AuditLog` record.
+- **#15:** residents only see their own household's collection history, weights, quality inspection results, earned points, material breakdown, and monthly progress (opening another household's history returns 403). Collectors, managers, and administrators can record weighed collections with per-item quality inspection results; non-recyclable or contaminated items earn 0 points, partially contaminated items earn 50%, and properly sorted recyclable items earn `round(weight_kg × points_per_kg)`.
+- **#13:** managers and administrators view Chart.js analytics comparing collected vs. accepted waste (kg), incorrect sorting frequency, and participation across service zones, along with automated area-based insights. Every KPI, area row, and material total links directly to `/analytics/records` listing the exact underlying handover records whose weights sum to that dashboard figure.
 
 ## First-time setup (each team member)
 
@@ -128,7 +134,7 @@ python -m scripts.check_subscriptions
 ```bash
 python -m pytest
 ```
-The tests create a fresh SQLite database for each test, so they never touch MySQL. They cover login/logout and registration, access rules per role, the business rules of all 10 features (including the full marketplace deal, live chat over WebSocket, missed-pickup complaints, and eco-points wallet/disputes/audit log), and that the Alembic migrations create exactly the tables in the models. The payment gateways are replaced by fake servers, so the tests run offline and never contact bKash or SSLCommerz.
+The tests create a fresh SQLite database for each test, so they never touch MySQL. They cover login/logout and registration, access rules per role, the business rules of all 12 features (including the full marketplace deal, live chat over WebSocket, missed-pickup complaints, eco-points wallet/disputes/audit log, household collection history, and analytics tracing), and that the Alembic migrations create exactly the tables in the models. The payment gateways are replaced by fake servers, so the tests run offline and never contact bKash or SSLCommerz.
 
 ## Adding a feature (the usual loop)
 

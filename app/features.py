@@ -54,6 +54,11 @@ FEATURES = [
         "url": "/wallet", "icon": "wallet2", "roles": ("resident", "administrator"),
         "blurb": "View pending and officially issued eco-points, dispute incorrect entries and track audit records.",
     },
+    {
+        "no": 13, "title": "Environmental Impact & Collection Analytics Dashboard", "short": "Analytics", "owner": "Nowrin",
+        "url": "/analytics", "icon": "graph-up-arrow", "roles": ("manager", "administrator"),
+        "blurb": "Track collected vs accepted waste (kg), sorting quality, area participation and traced handovers.",
+    },
 ]
 
 

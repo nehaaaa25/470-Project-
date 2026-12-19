@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 
 from app.database import SessionLocal
 from app.models import (
+    AcceptanceStatus,
     AuditLog,
     BinType,
     BookingStatus,
@@ -34,6 +35,7 @@ from app.models import (
     PointsEntry,
     PointsEntryStatus,
     PointsEntryType,
+    PointsIssueStatus,
     PreparationInstruction,
     QualityStatus,
     Resident,
@@ -262,6 +264,86 @@ def seed_demo_users(db: Session) -> None:
                 actor=demo_admin, action="entry_issued", wallet=wallet, entry=e1, points_delta=80,
                 details="Officially issued entry #1 (+80 pts) after centre acceptance of HANDOVER-101.",
             ))
+
+    # Give the demo resident sample collection history records with weights, quality inspections, and points (#15, #13).
+    mohakhali_hub = _by_name(db, CollectionCentre, "Mohakhali Recycling Hub")
+    gulshan_point = _by_name(db, CollectionCentre, "Gulshan Green Point")
+    pet = _by_name(db, MaterialCategory, "Plastic Bottles (PET)")
+    paper = _by_name(db, MaterialCategory, "Paper & Cardboard")
+    cans = _by_name(db, MaterialCategory, "Metal Cans")
+    food = _by_name(db, MaterialCategory, "Food & Garden Waste")
+    collector = db.scalar(select(Collector).where(Collector.email == "collector@ecowaste.test"))
+    collector2 = db.scalar(select(Collector).where(Collector.email == "collector2@ecowaste.test"))
+
+    if demo_resident and db.scalar(select(CollectionRecord).where(CollectionRecord.resident_id == demo_resident.id)) is None:
+        if pet and paper and cans and food:
+            r1 = CollectionRecord(
+                resident_id=demo_resident.id, collector=collector, zone=zones.get("Mohakhali"),
+                centre=mohakhali_hub,
+                collected_at=datetime.combine(date.today() - timedelta(days=35), datetime.min.time().replace(hour=9)),
+                quality_note="Clean and well sorted.", acceptance_status=AcceptanceStatus.ACCEPTED.value,
+                points_status=PointsIssueStatus.ISSUED.value,
+            )
+            r1.add_item(pet, 4.5, quality_status=QualityStatus.PROPERLY_SORTED.value)
+            r1.add_item(paper, 6.0, quality_status=QualityStatus.PROPERLY_SORTED.value)
+            r1.refresh_overall_quality()
+            r1.refresh_acceptance_status()
+
+            r2 = CollectionRecord(
+                resident_id=demo_resident.id, collector=collector, zone=zones.get("Mohakhali"),
+                centre=mohakhali_hub,
+                collected_at=datetime.combine(date.today() - timedelta(days=14), datetime.min.time().replace(hour=10)),
+                quality_note="Cans were clean; some cardboard was damp.",
+                acceptance_status=AcceptanceStatus.PARTIALLY_ACCEPTED.value,
+                points_status=PointsIssueStatus.ISSUED.value,
+            )
+            r2.add_item(cans, 3.0, quality_status=QualityStatus.PROPERLY_SORTED.value)
+            r2.add_item(paper, 2.0, quality_status=QualityStatus.PARTIALLY_CONTAMINATED.value,
+                        quality_note="Slightly damp cardboard", accepted_weight_kg=1.0)
+            r2.refresh_overall_quality()
+            r2.refresh_acceptance_status()
+
+            r3 = CollectionRecord(
+                resident_id=demo_resident.id, collector=collector, zone=zones.get("Mohakhali"),
+                centre=gulshan_point,
+                collected_at=datetime.combine(date.today() - timedelta(days=2), datetime.min.time().replace(hour=9, minute=30)),
+                quality_note="Awaiting centre confirmation.", acceptance_status=AcceptanceStatus.PENDING.value,
+                points_status=PointsIssueStatus.PENDING.value,
+            )
+            r3.add_item(pet, 5.0, quality_status=QualityStatus.PROPERLY_SORTED.value)
+            r3.add_item(food, 4.0, quality_status=QualityStatus.PROPERLY_SORTED.value)
+            r3.refresh_overall_quality()
+
+            db.add_all([r1, r2, r3])
+
+    if shop and db.scalar(select(CollectionRecord).where(CollectionRecord.resident_id == shop.id)) is None:
+        if pet and paper and cans:
+            s1 = CollectionRecord(
+                resident_id=shop.id, collector=collector2 or collector, zone=zones.get("Banani"),
+                centre=mohakhali_hub,
+                collected_at=datetime.combine(date.today() - timedelta(days=18), datetime.min.time().replace(hour=11)),
+                quality_note="Dry commercial cardboard and bottles.", acceptance_status=AcceptanceStatus.ACCEPTED.value,
+                points_status=PointsIssueStatus.ISSUED.value,
+            )
+            s1.add_item(paper, 18.0, quality_status=QualityStatus.PROPERLY_SORTED.value)
+            s1.add_item(pet, 7.0, quality_status=QualityStatus.PROPERLY_SORTED.value)
+            s1.refresh_overall_quality()
+            s1.refresh_acceptance_status()
+
+            s2 = CollectionRecord(
+                resident_id=shop.id, collector=collector2 or collector, zone=zones.get("Banani"),
+                centre=mohakhali_hub,
+                collected_at=datetime.combine(date.today() - timedelta(days=5), datetime.min.time().replace(hour=14)),
+                quality_note="Food residue mixed into plastic batch.",
+                acceptance_status=AcceptanceStatus.REJECTED.value,
+                points_status=PointsIssueStatus.ISSUED.value,
+            )
+            s2.add_item(pet, 6.0, quality_status=QualityStatus.CONTAMINATED.value,
+                        quality_note="Oil & food contamination", accepted_weight_kg=0.0)
+            s2.refresh_overall_quality()
+            s2.refresh_acceptance_status()
+
+            db.add_all([s1, s2])
     db.commit()
 
 

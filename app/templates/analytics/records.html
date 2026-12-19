@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_header, status_badge, error_alert %}
+{% block title %}Traced Waste Handover Records{% endblock %}
+{% block content %}
+<nav aria-label="breadcrumb"><ol class="breadcrumb small">
+  <li class="breadcrumb-item"><a href="/analytics">Analytics Dashboard</a></li>
+  <li class="breadcrumb-item active" aria-current="page">Traced handover records</li>
+</ol></nav>
+
+{% call page_header("Traced Waste Handover Records", "list-check", "Every figure on the analytics dashboard links to these individual collection records for verification.") %}
+  <a class="btn btn-outline-secondary btn-sm" href="/analytics"><i class="bi bi-arrow-left"></i> Back to dashboard</a>
+{% endcall %}
+
+{{ error_alert(error) }}
+
+<form method="get" action="/analytics/records" class="card card-body mb-4">
+  <div class="row g-2 align-items-end">
+    <div class="col-12 col-md-2">
+      <label class="form-label small" for="zone_id">Area</label>
+      <select class="form-select form-select-sm" id="zone_id" name="zone_id">
+        <option value="">All areas</option>
+        {% for z in zones %}
+          <option value="{{ z.id }}" {% if filters.zone_raw == z.id|string %}selected{% endif %}>{{ z.name }}</option>
+        {% endfor %}
+        <option value="unassigned" {% if filters.zone_raw == "unassigned" %}selected{% endif %}>Unassigned area</option>
+      </select>
+    </div>
+    <div class="col-12 col-md-2">
+      <label class="form-label small" for="material_id">Material</label>
+      <select class="form-select form-select-sm" id="material_id" name="material_id">
+        <option value="">All materials</option>
+        {% for m in materials %}
+          <option value="{{ m.id }}" {% if filters.material_raw == m.id|string %}selected{% endif %}>{{ m.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-6 col-md-2">
+      <label class="form-label small" for="sorting">Sorting quality</label>
+      <select class="form-select form-select-sm" id="sorting" name="sorting">
+        <option value="">All</option>
+        <option value="clean" {% if filters.sorting == "clean" %}selected{% endif %}>Properly sorted</option>
+        <option value="incorrect" {% if filters.sorting == "incorrect" %}selected{% endif %}>Incorrect sorting</option>
+      </select>
+    </div>
+    <div class="col-6 col-md-2">
+      <label class="form-label small" for="acceptance">Acceptance</label>
+      <select class="form-select form-select-sm" id="acceptance" name="acceptance">
+        <option value="">All</option>
+        <option value="accepted" {% if filters.acceptance == "accepted" %}selected{% endif %}>Accepted / partial</option>
+        <option value="pending" {% if filters.acceptance == "pending" %}selected{% endif %}>Pending</option>
+        <option value="rejected" {% if filters.acceptance == "rejected" %}selected{% endif %}>Rejected</option>
+      </select>
+    </div>
+    <div class="col-6 col-md-2">
+      <label class="form-label small" for="date_from">From</label>
+      <input class="form-control form-control-sm" type="date" id="date_from" name="date_from" value="{{ filters.date_from_raw }}">
+    </div>
+    <div class="col-6 col-md-2 d-flex gap-2">
+      <button class="btn btn-eco btn-sm flex-grow-1" type="submit">Filter</button>
+      <a class="btn btn-outline-secondary btn-sm" href="/analytics/records">Reset</a>
+    </div>
+  </div>
+</form>
+
+<div class="alert alert-light border d-flex flex-wrap gap-4 align-items-center mb-3">
+  <div><strong>Records:</strong> {{ summary.count }}</div>
+  <div><strong>Households:</strong> {{ summary.households }}</div>
+  <div><strong>Sum collected:</strong> <span class="text-eco fw-semibold">{{ "%.2f"|format(summary.collected_kg) }} kg</span></div>
+  <div><strong>Sum accepted:</strong> <span class="text-success fw-semibold">{{ "%.2f"|format(summary.accepted_kg) }} kg</span></div>
+  <div><strong>Incorrectly sorted:</strong> {{ summary.incorrect_count }}</div>
+</div>
+
+<div class="table-responsive">
+  <table class="table align-middle">
+    <thead>
+      <tr>
+        <th>#</th>
+        <th>Date</th>
+        <th>Household</th>
+        <th>Area</th>
+        <th>Centre</th>
+        <th class="text-end">Collected (kg)</th>
+        <th class="text-end">Accepted (kg)</th>
+        <th>Sorting</th>
+        <th>Acceptance</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for r in records %}
+        <tr>
+          <td class="small">{{ r.id }}</td>
+          <td class="small text-nowrap">{{ r.collected_at.strftime("%d %b %Y") }}</td>
+          <td class="small">{{ r.resident.name }}</td>
+          <td class="small">{{ r.zone.name if r.zone else "Unassigned" }}</td>
+          <td class="small">{{ r.centre.name if r.centre else "—" }}</td>
+          <td class="text-end fw-semibold">{{ "%.2f"|format(r.total_weight_kg) }} kg</td>
+          <td class="text-end text-success fw-semibold">{{ "%.2f"|format(r.total_accepted_kg) }} kg</td>
+          <td>{{ status_badge(r.quality_status) }}</td>
+          <td>{{ status_badge(r.acceptance_status) }}</td>
+          <td class="text-end"><a class="btn btn-sm btn-outline-secondary" href="/history/records/{{ r.id }}">Inspect</a></td>
+        </tr>
+      {% else %}
+        <tr><td colspan="10" class="text-body-secondary">No handover records match the current filter.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

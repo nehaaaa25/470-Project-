@@ -24,7 +24,7 @@ from app.models import (
     SpecialItemRequest,
     Sponsor,
 )
-from app.services import chat_service, plan_service, points_service, special_item_service
+from app.services import analytics_service, chat_service, history_service, plan_service, points_service, special_item_service
 from app.services.auth_service import FIELD_LABELS, PROFILE_FIELDS
 from app.templating import render
 
@@ -57,6 +57,9 @@ def _stats(db, user) -> list[dict]:
              "value": _count(db, MissedPickupComplaint, MissedPickupComplaint.status == ComplaintStatus.PENDING),
              "url": "/complaints?status=pending"},
         ]
+        dash, _ = analytics_service.build_dashboard(db)
+        stats.append({"label": "Total waste collected", "value": f"{dash.total_collected_kg:g} kg",
+                      "url": "/analytics"})
         stats.append({"label": "Paused (unpaid) plans",
                       "value": _count(db, Subscription, Subscription.status == SubscriptionStatus.PAUSED),
                       "url": "/plans?status=paused"})
@@ -73,12 +76,13 @@ def _stats(db, user) -> list[dict]:
         counts = special_item_service.count_by_status(db, resident=user)
         plan_service.sync_resident(db, user)
         subscription = plan_service.current_subscription(db, user)
+        wallet = points_service.get_or_create_wallet(db, user)
         history = history_service.get_history(db, user)
         return [
             {"label": "Pickup plan", "value": subscription.status.capitalize() if subscription else "Not yet",
              "url": "/plans"},
+            {"label": "Eco-points (issued)", "value": wallet.issued_balance, "url": "/wallet"},
             {"label": "Total recycled", "value": f"{history.total_collected_kg:g} kg", "url": "/history"},
-            {"label": "Points from collections", "value": history.total_points_earned, "url": "/history"},
             {"label": "Pending requests", "value": counts["pending"], "url": "/special-items?status=pending"},
             {"label": "Approved requests", "value": counts["approved"], "url": "/special-items?status=approved"},
             {"label": "Open complaints",
