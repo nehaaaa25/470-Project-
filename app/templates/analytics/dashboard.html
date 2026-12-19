@@ -1,0 +1,284 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_header, error_alert %}
+{% block title %}Environmental Impact &amp; Collection Analytics{% endblock %}
+{% block content %}
+{% call page_header("Environmental Impact & Collection Analytics", "graph-up-arrow", "Compare collected vs. accepted waste (kg), track sorting quality and participation by area, and trace every total to handover records.") %}
+  <a class="btn btn-outline-secondary btn-sm" href="{{ trace_url(filters) }}"><i class="bi bi-list-check"></i> Trace handover records</a>
+  <a class="btn btn-eco btn-sm" href="/history/record"><i class="bi bi-plus-lg"></i> Record collection</a>
+{% endcall %}
+
+{{ error_alert(error) }}
+
+<form method="get" action="/analytics" class="card card-body mb-4">
+  <div class="row g-2 align-items-end">
+    <div class="col-12 col-md-4">
+      <label class="form-label small" for="zone_id">Service area / zone</label>
+      <select class="form-select form-select-sm" id="zone_id" name="zone_id">
+        <option value="">All areas</option>
+        {% for z in zones %}
+          <option value="{{ z.id }}" {% if filters.zone_raw == z.id|string %}selected{% endif %}>{{ z.name }}</option>
+        {% endfor %}
+        <option value="unassigned" {% if filters.zone_raw == "unassigned" %}selected{% endif %}>Unassigned area</option>
+      </select>
+    </div>
+    <div class="col-6 col-md-3">
+      <label class="form-label small" for="date_from">From date</label>
+      <input class="form-control form-control-sm" type="date" id="date_from" name="date_from" value="{{ filters.date_from_raw }}">
+    </div>
+    <div class="col-6 col-md-3">
+      <label class="form-label small" for="date_to">To date</label>
+      <input class="form-control form-control-sm" type="date" id="date_to" name="date_to" value="{{ filters.date_to_raw }}">
+    </div>
+    <div class="col-12 col-md-2 d-flex gap-2">
+      <button class="btn btn-eco btn-sm flex-grow-1" type="submit">Apply</button>
+      {% if filters.zone_raw or filters.date_from_raw or filters.date_to_raw %}
+        <a class="btn btn-outline-secondary btn-sm" href="/analytics">Reset</a>
+      {% endif %}
+    </div>
+  </div>
+</form>
+
+{# ---------- KPI cards (every total links to the traced handover records) ---------- #}
+<div class="row g-3 mb-4">
+  <div class="col-6 col-lg-3">
+    <a class="card h-100 text-decoration-none feature-card border-success" href="{{ trace_url(filters) }}">
+      <div class="card-body">
+        <div class="small text-body-secondary">Total waste collected</div>
+        <div class="fs-2 fw-bold text-eco">{{ "%.2f"|format(dashboard.total_collected_kg) }} <span class="fs-6 fw-normal">kg</span></div>
+        <div class="small text-body-secondary">{{ dashboard.total_handovers }} handover(s) · Trace records →</div>
+      </div>
+    </a>
+  </div>
+  <div class="col-6 col-lg-3">
+    <a class="card h-100 text-decoration-none feature-card" href="{{ trace_url(filters, acceptance='accepted') }}">
+      <div class="card-body">
+        <div class="small text-body-secondary">Total waste accepted</div>
+        <div class="fs-2 fw-bold text-success">{{ "%.2f"|format(dashboard.total_accepted_kg) }} <span class="fs-6 fw-normal">kg</span></div>
+        <div class="small text-body-secondary">{{ dashboard.acceptance_rate }}% acceptance rate · Trace →</div>
+      </div>
+    </a>
+  </div>
+  <div class="col-6 col-lg-3">
+    <a class="card h-100 text-decoration-none feature-card" href="{{ trace_url(filters, sorting='incorrect') }}">
+      <div class="card-body">
+        <div class="small text-body-secondary">Incorrect sorting frequency</div>
+        <div class="fs-2 fw-bold text-warning-emphasis">{{ dashboard.incorrect_sorting_rate }}%</div>
+        <div class="small text-body-secondary">{{ dashboard.incorrect_sorting_count }} contaminated handover(s) · Trace →</div>
+      </div>
+    </a>
+  </div>
+  <div class="col-6 col-lg-3">
+    <a class="card h-100 text-decoration-none feature-card" href="{{ trace_url(filters) }}">
+      <div class="card-body">
+        <div class="small text-body-secondary">Household participation</div>
+        <div class="fs-2 fw-bold">{{ dashboard.participation_rate }}%</div>
+        <div class="small text-body-secondary">{{ dashboard.participating_households }} of {{ dashboard.total_residents }} household(s)</div>
+      </div>
+    </a>
+  </div>
+</div>
+
+{# ---------- Area-based insights ---------- #}
+{% if insights %}
+  <div class="row g-3 mb-4">
+    {% for ins in insights %}
+      <div class="col-12 col-md-6">
+        <div class="alert alert-{{ ins.tone }} h-100 mb-0">
+          <div class="fw-semibold">{{ ins.title }}</div>
+          <div class="small">{{ ins.body }}</div>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+{% endif %}
+
+{# ---------- Analytical charts ---------- #}
+<div class="row g-4 mb-4">
+  <div class="col-12 col-lg-6">
+    <div class="card h-100">
+      <div class="card-body">
+        <h2 class="h6 mb-3"><i class="bi bi-bar-chart-fill text-eco"></i> Collected vs. accepted waste (kg) by month</h2>
+        {% if monthly %}
+          <canvas id="monthlyChart" height="180" aria-label="Collected versus accepted waste by month"></canvas>
+        {% else %}
+          <p class="small text-body-secondary mb-0">No collection records in the selected range.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+  <div class="col-12 col-lg-6">
+    <div class="card h-100">
+      <div class="card-body">
+        <h2 class="h6 mb-3"><i class="bi bi-geo-alt-fill text-eco"></i> Collected vs. accepted waste (kg) by area</h2>
+        {% if area_rows %}
+          <canvas id="areaChart" height="180" aria-label="Collected versus accepted waste by area"></canvas>
+        {% else %}
+          <p class="small text-body-secondary mb-0">No service zones configured yet.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4 mb-4">
+  <div class="col-12 col-lg-4">
+    <div class="card h-100">
+      <div class="card-body">
+        <h2 class="h6 mb-3"><i class="bi bi-pie-chart-fill text-eco"></i> Sorting quality breakdown</h2>
+        {% if dashboard.total_handovers %}
+          <canvas id="sortingChart" height="200" aria-label="Sorting quality breakdown"></canvas>
+        {% else %}
+          <p class="small text-body-secondary mb-0">No collection records yet.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div class="col-12 col-lg-8">
+    <div class="card h-100">
+      <div class="card-body">
+        <h2 class="h6 mb-3"><i class="bi bi-map text-eco"></i> Area-based collection &amp; recycling performance</h2>
+        <div class="table-responsive">
+          <table class="table table-sm align-middle mb-0">
+            <thead>
+              <tr>
+                <th>Area</th>
+                <th class="text-end">Households</th>
+                <th class="text-end">Handovers</th>
+                <th class="text-end">Collected (kg)</th>
+                <th class="text-end">Accepted (kg)</th>
+                <th class="text-end">Incorrect sorting</th>
+                <th class="text-end">Recyclable</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in area_rows %}
+                <tr>
+                  <td>
+                    <div class="fw-semibold">{{ row.name }}</div>
+                    {% if row.description %}<div class="small text-body-secondary">{{ row.description }}</div>{% endif %}
+                  </td>
+                  <td class="text-end small">{{ row.households }} ({{ row.participation_share }}%)</td>
+                  <td class="text-end">
+                    <a href="{{ trace_url(filters, zone_id=row.zone_id) }}">{{ row.handovers }}</a>
+                  </td>
+                  <td class="text-end fw-semibold">
+                    <a href="{{ trace_url(filters, zone_id=row.zone_id) }}">{{ "%.2f"|format(row.collected_kg) }}</a>
+                  </td>
+                  <td class="text-end text-success fw-semibold">
+                    <a class="text-success" href="{{ trace_url(filters, zone_id=row.zone_id, acceptance='accepted') }}">{{ "%.2f"|format(row.accepted_kg) }}</a>
+                    <div class="small text-body-secondary fw-normal">{{ row.acceptance_rate }}%</div>
+                  </td>
+                  <td class="text-end">
+                    <a class="{{ 'text-danger fw-semibold' if row.incorrect_count else 'text-body-secondary' }}"
+                       href="{{ trace_url(filters, zone_id=row.zone_id, sorting='incorrect') }}">
+                      {{ row.incorrect_rate }}% ({{ row.incorrect_count }})
+                    </a>
+                  </td>
+                  <td class="text-end small">{{ row.recycling_rate }}%</td>
+                </tr>
+              {% else %}
+                <tr><td colspan="7" class="text-body-secondary">No service zones yet.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+{# ---------- Material totals (traceable) ---------- #}
+<div class="card">
+  <div class="card-body">
+    <h2 class="h6 mb-3"><i class="bi bi-recycle text-eco"></i> Material collection vs. acceptance (kg)</h2>
+    <div class="table-responsive">
+      <table class="table table-sm align-middle mb-0">
+        <thead>
+          <tr>
+            <th>Material</th>
+            <th class="text-end">Handovers</th>
+            <th class="text-end">Collected (kg)</th>
+            <th class="text-end">Accepted (kg)</th>
+            <th class="text-end">Acceptance rate</th>
+            <th class="text-end">Contaminated items</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for m in materials %}
+            <tr>
+              <td><span class="bin-swatch me-1" style="background: {{ m.colour }}"></span>{{ m.name }}</td>
+              <td class="text-end">{{ m.handovers }}</td>
+              <td class="text-end fw-semibold">{{ "%.2f"|format(m.collected_kg) }} kg</td>
+              <td class="text-end text-success fw-semibold">{{ "%.2f"|format(m.accepted_kg) }} kg</td>
+              <td class="text-end">{{ m.acceptance_rate }}%</td>
+              <td class="text-end">{{ m.incorrect_items }}</td>
+              <td class="text-end">
+                <a class="btn btn-sm btn-outline-secondary" href="{{ trace_url(filters, material_id=m.material_id) }}">Trace</a>
+              </td>
+            </tr>
+          {% else %}
+            <tr><td colspan="7" class="text-body-secondary">No material records yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<script>
+  if (typeof Chart !== "undefined") {
+    const monthly = {{ monthly | tojson }};
+    const monthlyEl = document.getElementById("monthlyChart");
+    if (monthlyEl && monthly.length) {
+      new Chart(monthlyEl, {
+        type: "bar",
+        data: {
+          labels: monthly.map(m => m.label),
+          datasets: [
+            { label: "Collected (kg)", data: monthly.map(m => m.collected_kg), backgroundColor: "rgba(13, 110, 253, 0.7)", borderRadius: 4 },
+            { label: "Accepted (kg)", data: monthly.map(m => m.accepted_kg), backgroundColor: "rgba(46, 125, 79, 0.85)", borderRadius: 4 }
+          ]
+        },
+        options: { responsive: true, scales: { y: { beginAtZero: true, title: { display: true, text: "Kilograms (kg)" } } } }
+      });
+    }
+
+    const areas = {{ area_rows | tojson }};
+    const areaEl = document.getElementById("areaChart");
+    if (areaEl && areas.length) {
+      new Chart(areaEl, {
+        type: "bar",
+        data: {
+          labels: areas.map(a => a.name),
+          datasets: [
+            { label: "Collected (kg)", data: areas.map(a => a.collected_kg), backgroundColor: "rgba(13, 110, 253, 0.7)", borderRadius: 4 },
+            { label: "Accepted (kg)", data: areas.map(a => a.accepted_kg), backgroundColor: "rgba(46, 125, 79, 0.85)", borderRadius: 4 }
+          ]
+        },
+        options: { responsive: true, scales: { y: { beginAtZero: true, title: { display: true, text: "Kilograms (kg)" } } } }
+      });
+    }
+
+    const sorting = {{ sorting_counts | tojson }};
+    const sortEl = document.getElementById("sortingChart");
+    if (sortEl) {
+      new Chart(sortEl, {
+        type: "doughnut",
+        data: {
+          labels: ["Properly sorted", "Partially contaminated", "Contaminated"],
+          datasets: [{
+            data: [sorting.properly_sorted || 0, sorting.partially_contaminated || 0, sorting.contaminated || 0],
+            backgroundColor: ["#2e7d4f", "#f2c200", "#c62828"]
+          }]
+        },
+        options: { responsive: true }
+      });
+    }
+  }
+</script>
+{% endblock %}

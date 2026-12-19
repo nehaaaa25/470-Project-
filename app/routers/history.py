@@ -17,7 +17,8 @@ from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import RedirectResponse
 
 from app.dependencies import DbSession, LoggedInUser, StaffUser, found, require_roles
-from app.models import Collector, PointsIssueStatus, QualityStatus, Resident, Role, User
+from app.models import AcceptanceStatus, CollectionCentre, Collector, PointsIssueStatus, QualityStatus, Resident, Role, ServiceZone, User
+from app.services import analytics_service
 from app.services import history_service as svc
 from app.services import material_service
 from app.services.validation import ServiceError
@@ -132,12 +133,16 @@ def _record_form_ctx(
 
     residents = list(db.scalars(select(Resident).order_by(Resident.name)))
     collectors = list(db.scalars(select(Collector).order_by(Collector.name)))
+    zones = list(db.scalars(select(ServiceZone).order_by(ServiceZone.name)))
+    centres = list(db.scalars(select(CollectionCentre).order_by(CollectionCentre.name)))
     materials = material_service.list_categories(db)
 
     form = form or {
         "resident_id": str(residents[0].id) if residents else "",
         "collected_date": date.today().isoformat(),
         "booking_id": "",
+        "zone_id": "",
+        "centre_id": "",
         "collector_id": str(user.id) if user.role == Role.COLLECTOR else "",
         "points_status": PointsIssueStatus.ISSUED.value,
         "quality_note": "",
@@ -163,6 +168,8 @@ def _record_form_ctx(
         "rows": rows,
         "residents": [(r.id, f"{r.name} ({r.address})") for r in residents],
         "collectors": [(c.id, f"{c.name} ({c.vehicle_no or 'No vehicle'})") for c in collectors],
+        "zones": [(z.id, z.name) for z in zones],
+        "centres": [(c.id, c.name) for c in centres],
         "bookings": [(b.id, f"#{b.id} · {b.scheduled_date:%d %b %Y} · {b.type_label}") for b in bookings],
         "materials": [(m.id, f"{m.name} ({m.points_per_kg} pts/kg)") for m in materials],
         "qualities": [(q.value, q.label) for q in QualityStatus],
@@ -196,6 +203,8 @@ async def record_submit(request: Request, db: DbSession, actor: RecorderUser):
         "resident_id": str(data.get("resident_id", "")),
         "collected_date": str(data.get("collected_date", "")),
         "booking_id": str(data.get("booking_id", "")),
+        "zone_id": str(data.get("zone_id", "")),
+        "centre_id": str(data.get("centre_id", "")),
         "collector_id": str(data.get("collector_id", "")),
         "points_status": str(data.get("points_status", PointsIssueStatus.ISSUED.value)),
         "quality_note": str(data.get("quality_note", "")),
@@ -224,6 +233,8 @@ async def record_submit(request: Request, db: DbSession, actor: RecorderUser):
             resident_id=form["resident_id"],
             collected_date=form["collected_date"],
             booking_id=form["booking_id"],
+            zone_id=form["zone_id"],
+            centre_id=form["centre_id"],
             collector_id=form["collector_id"],
             quality_note=form["quality_note"],
             points_status=form["points_status"],
@@ -250,6 +261,8 @@ def record_detail(request: Request, db: DbSession, user: LoggedInUser, record_id
     record = found(svc.get_record(db, record_id), "Collection record")
     if not svc.can_view_record(user, record):
         raise HTTPException(status_code=403, detail="You can only view your own household collection records.")
+    from sqlalchemy import select
+    centres = list(db.scalars(select(CollectionCentre).order_by(CollectionCentre.name)))
     return render(
         request,
         "history/detail.html",
@@ -257,8 +270,29 @@ def record_detail(request: Request, db: DbSession, user: LoggedInUser, record_id
             "record": record,
             "is_staff": svc.is_recorder(user),
             "can_issue": svc.is_issuer(user),
+            "centres": [(c.id, c.name) for c in centres],
+            "acceptance_statuses": [(s.value, s.label) for s in AcceptanceStatus],
         },
     )
+
+
+@router.post("/records/{record_id}/acceptance")
+async def record_update_acceptance(request: Request, db: DbSession, staff: StaffUser, record_id: int):
+    record = found(svc.get_record(db, record_id), "Collection record")
+    data = await request.form()
+    weights = {item.id: str(data.get(f"accepted_{item.id}", "")) for item in record.items}
+    try:
+        analytics_service.update_record_acceptance(
+            db,
+            record,
+            centre_id=str(data.get("centre_id", "")),
+            acceptance_status=str(data.get("acceptance_status", "")),
+            accepted_weights=weights,
+        )
+        flash(request, f"Updated centre acceptance for collection #{record.id}.")
+    except ServiceError as e:
+        flash(request, str(e), "danger")
+    return _go(f"/history/records/{record.id}")
 
 
 @router.post("/records/{record_id}/issue-points")

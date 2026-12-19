@@ -67,6 +67,15 @@ from app.models.wallet import (                                                 
     PointsEntryStatus,
     PointsEntryType,
 )
+from app.models.history import (                                                           # #15 Nowrin
+    AcceptanceStatus,
+    CollectionHistory,
+    CollectionRecord,
+    CollectionRecordItem,
+    PointsIssueStatus,
+    QualityStatus,
+)
+from app.models.analytics import AnalyticsDashboard                                          # #13 Nowrin
 
 __all__ = [
     "Base", "Role", "ROLE_MODELS", "User", "Resident", "Collector", "CentreStaff",
@@ -85,4 +94,7 @@ __all__ = [
     "ComplaintStatus", "MissedPickupComplaint", "TIME_SLOTS", "TIME_SLOT_LABELS",
     "AuditLog", "DisputeStatus", "EcoPointsWallet", "PointsDispute", "PointsEntry", "PointsEntryStatus",
     "PointsEntryType",
+    "AcceptanceStatus", "CollectionHistory", "CollectionRecord", "CollectionRecordItem", "PointsIssueStatus",
+    "QualityStatus",
+    "AnalyticsDashboard",
 ]
