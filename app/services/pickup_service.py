@@ -13,20 +13,19 @@ Two residents can try to take the last place at the same moment, or one can pres
 first locks the resident and then the slot rows it touches (always in this order, slots by id, so two changes cannot
 block each other forever). Only then does it read and check the bookings.
 """
-from datetime import date, datetime, time, timedelta
+from datetime import date, datetime, timedelta
 
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
 from app.models import BookingStatus, PickupBooking, PickupSlot, PickupType, Resident, ServiceZone
-from app.models.plan import WEEKDAYS
+from app.services import slot_windows
 from app.services import validation as v
+from app.services.slot_windows import MAX_CAPACITY, OPEN_AHEAD_DAYS  # noqa: F401 (used by the router)
 from app.services.validation import ServiceError
 
 BOOK_AHEAD_DAYS = 14  # residents see and book slots this far ahead
-OPEN_AHEAD_DAYS = 60  # managers can open slots this far ahead
-MAX_CAPACITY = 200
 MAX_CUTOFF_HOURS = 72
 DEFAULT_CUTOFF_HOURS = 12
 
@@ -207,17 +206,6 @@ def cancel(db: Session, booking: PickupBooking, now: datetime | None = None) -> 
 # ---------- Manager: slots ----------
 
 
-def _time(value: str, label: str) -> time:
-    try:
-        return time.fromisoformat((value or "").strip()).replace(second=0, microsecond=0, tzinfo=None)
-    except ValueError:
-        raise ServiceError(f"{label} must be a valid time (HH:MM).") from None
-
-
-def _capacity(value: str) -> int:
-    return v.integer(value, "Capacity", min_value=1, max_value=MAX_CAPACITY)
-
-
 def _cutoff(value: str) -> timedelta:
     return timedelta(hours=v.integer(value, "Cut-off", min_value=0, max_value=MAX_CUTOFF_HOURS))
 
@@ -234,36 +222,18 @@ def open_slots(
     zone = db.get(ServiceZone, v.integer(zone_id, "Zone"))
     if zone is None or not zone.is_active:
         raise ServiceError("Please choose an active zone.")
-    first = v.date_value(first_date, "First date")
-    last = v.date_value(last_date, "Last date") if (last_date or "").strip() else first
-    if first < now.date():
-        raise ServiceError("The first date cannot be in the past.")
-    if last < first:
-        raise ServiceError("The last date must be on or after the first date.")
-    if last > now.date() + timedelta(days=OPEN_AHEAD_DAYS):
-        raise ServiceError(f"Slots can be opened at most {OPEN_AHEAD_DAYS} days ahead.")
-    start, end = _time(start_time, "Start time"), _time(end_time, "End time")
-    if end <= start:
-        raise ServiceError("The end time must be after the start time.")
-    places, cutoff = _capacity(capacity), _cutoff(cutoff_hours)
-    weekdays = set(days or []) & set(WEEKDAYS)
-    if not weekdays:
-        raise ServiceError("Choose at least one weekday.")
-
+    window = slot_windows.read_window(first_date=first_date, last_date=last_date, days=days, start_time=start_time,
+                                      end_time=end_time, capacity=capacity, now=now)
+    cutoff = _cutoff(cutoff_hours)
     existing = list(db.scalars(select(PickupSlot).where(
-        PickupSlot.zone_id == zone.id, PickupSlot.slot_date.between(first, last))))
-    opened = skipped = 0
-    for offset in range((last - first).days + 1):
-        day = first + timedelta(days=offset)
-        if WEEKDAYS[day.weekday()] not in weekdays:
+        PickupSlot.zone_id == zone.id, PickupSlot.slot_date.in_(window.days))))
+    opened = 0
+    for day in window.days:
+        cutoff_at = datetime.combine(day, window.start) - cutoff
+        if cutoff_at <= now or slot_windows.overlaps(existing, day, window.start, window.end):
             continue
-        cutoff_at = datetime.combine(day, start) - cutoff
-        overlaps = any(s.slot_date == day and s.start_time < end and s.end_time > start for s in existing)
-        if cutoff_at <= now or overlaps:
-            skipped += 1
-            continue
-        db.add(PickupSlot(zone_id=zone.id, slot_date=day, start_time=start, end_time=end, capacity=places,
-                          cutoff_at=cutoff_at))
+        db.add(PickupSlot(zone_id=zone.id, slot_date=day, start_time=window.start, end_time=window.end,
+                          capacity=window.capacity, cutoff_at=cutoff_at))
         opened += 1
     if not opened:
         raise ServiceError("No slot was opened: the chosen days have no matching weekday, are past the cut-off, "
@@ -273,11 +243,11 @@ def open_slots(
     except IntegrityError:
         db.rollback()
         raise ServiceError("Someone just opened one of these slots. Please check the list and try again.") from None
-    return opened, skipped
+    return opened, len(window.days) - opened
 
 
 def update_slot(db: Session, slot: PickupSlot, *, capacity: str, cutoff_hours: str, is_active: bool) -> None:
-    places, cutoff = _capacity(capacity), _cutoff(cutoff_hours)
+    places, cutoff = slot_windows.capacity_value(capacity), _cutoff(cutoff_hours)
     _lock_slots(db, slot.id)
     taken = _taken(db, slot)
     if places < taken:

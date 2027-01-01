@@ -70,6 +70,8 @@ class BookingStatus(StrEnum):
     SKIPPED = "skipped"  # its date passed while the subscription was paused
     CANCELLED = "cancelled"
     COMPLETED = "completed"
+    DELAYED = "delayed"  # set by the collector on the round sheet (#8)
+    MISSED = "missed"
 
 
 def add_months(day: date, months: int = 1) -> date:

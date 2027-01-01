@@ -19,11 +19,15 @@ from app.models import (
     AuditLog,
     BinType,
     BookingStatus,
+    CentreStaff,
     CollectionCentre,
     CollectionRecord,
     ComplaintStatus,
     Collector,
     DisputeStatus,
+    CollectionRound,
+    CollectionStop,
+    DropOffSlot,
     EcoPointsWallet,
     MarketplaceListing,
     MaterialCategory,
@@ -58,6 +62,7 @@ DEMO_USERS = [
     (Role.RESIDENT, "Demo Resident", "resident@ecowaste.test", {"address": "House 12, Road 5, Mohakhali, Dhaka"}),
     (Role.COLLECTOR, "Rahim Uddin", "collector@ecowaste.test", {"vehicle_no": "DHA-KA-11-2233"}),
     (Role.COLLECTOR, "Karim Mia", "collector2@ecowaste.test", {"vehicle_no": "DHA-KA-14-7788"}),
+    (Role.CENTRE_STAFF, "Salma Akter", "centre@ecowaste.test", {"designation": "Front desk"}),
     (Role.SPONSOR, "Nadia Rahman", "sponsor@ecowaste.test", {"organization_name": "GreenLeaf Superstore",
                                                               "contact_person": "Nadia Rahman"}),
     (Role.RECYCLER, "Sohel Rana", "recycler@ecowaste.test", {"company_name": "Dhaka Paper & Plastic Recyclers",
@@ -130,6 +135,9 @@ PLANS = [
 SLOT_WINDOWS = [(time(8), time(11), 10), (time(14), time(17), 6)]
 SLOT_DAYS = 7
 
+# #7 drop-off time slots opened at every centre for the same days: start, end, capacity
+DROPOFF_WINDOWS = [(time(10), time(12), 8), (time(13), time(15), 5)]
+
 # #2 marketplace sample listings by the demo shop: title, material, kg, asking price per kg, description
 LISTINGS = [
     ("40 kg of flattened cardboard boxes", "Paper & Cardboard", 40, "12.00",
@@ -197,6 +205,15 @@ def seed_reference_data(db: Session) -> None:
                 for start, end, capacity in SLOT_WINDOWS:
                     db.add(PickupSlot(zone_id=zone.id, slot_date=day, start_time=start, end_time=end, capacity=capacity,
                                       cutoff_at=datetime.combine(day, start) - timedelta(hours=12)))
+
+    for centre_row in CENTRES:
+        centre = _by_name(db, CollectionCentre, centre_row[0])
+        if db.scalar(select(DropOffSlot).where(DropOffSlot.centre_id == centre.id, DropOffSlot.slot_date > date.today())
+                     .limit(1)) is None:
+            for offset in range(1, SLOT_DAYS + 1):
+                for start, end, capacity in DROPOFF_WINDOWS:
+                    db.add(DropOffSlot(centre_id=centre.id, slot_date=date.today() + timedelta(days=offset),
+                                       start_time=start, end_time=end, capacity=capacity))
     db.commit()
 
 
@@ -213,6 +230,10 @@ def seed_demo_users(db: Session) -> None:
         collector = db.scalar(select(Collector).where(Collector.email == email))
         if collector and not collector.zones:
             collector.zones = [zones[n] for n in zone_names if n in zones]
+
+    centre_staff = db.scalar(select(CentreStaff).where(CentreStaff.email == "centre@ecowaste.test"))
+    if centre_staff and centre_staff.centre_id is None:
+        centre_staff.centre = _by_name(db, CollectionCentre, "Mohakhali Recycling Hub")
 
     sponsor = db.scalar(select(Sponsor).where(Sponsor.email == "sponsor@ecowaste.test"))
     if sponsor and not sponsor.rewards:
@@ -252,6 +273,19 @@ def seed_demo_users(db: Session) -> None:
             description="Sorted bins were placed at the main gate before 8:00 AM, but no truck arrived.",
             status=ComplaintStatus.PENDING.value,
         ))
+
+    # Today's round for the demo collector (#8): two stops to accept, and one pickup the manager can still assign.
+    demo_collector = db.scalar(select(Collector).where(Collector.email == "collector@ecowaste.test"))
+    demo_manager = db.scalar(select(User).where(User.email == "manager@ecowaste.test"))
+    if demo_resident and shop and demo_collector and db.scalar(select(CollectionRound)) is None:
+        todays = [PickupBooking(resident_id=person.id, pickup_type=kind.value, scheduled_date=date.today(),
+                                address=person.address, notes=notes, status=BookingStatus.SCHEDULED.value)
+                  for person, kind, notes in ((demo_resident, PickupType.REGULAR, "Weekly household pickup"),
+                                              (shop, PickupType.EXTRA, "6 flattened cardboard boxes"),
+                                              (shop, PickupType.EXTRA, "2 sacks of plastic bottles"))]
+        db.add_all(todays)
+        db.add(CollectionRound(collector=demo_collector, created_by=demo_manager, round_date=date.today(), stops=[
+            CollectionStop(booking=b, sequence_no=n) for n, b in enumerate(todays[:2], 1)]))
 
     # Give the demo resident a seeded Eco-Points wallet with issued, pending, disputed, and audited entries (#19).
     demo_admin = db.scalar(select(User).where(User.email == "admin@ecowaste.test"))
@@ -367,7 +401,7 @@ def seed_demo_users(db: Session) -> None:
 def main() -> int:
     with SessionLocal() as db:
         seed_reference_data(db)
-        print("Sample bins, materials, zones, pickup slots, centres and specialist services are in place.")
+        print("Sample bins, materials, zones, pickup and drop-off slots, centres and specialist services are in place.")
         if "--demo-users" in sys.argv:
             seed_demo_users(db)
             print(f"Demo accounts ready. Password for all of them: {DEMO_PASSWORD}")

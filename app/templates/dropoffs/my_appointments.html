@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_header, status_badge, post_button %}
+{% block title %}My Drop-off Appointments{% endblock %}
+{% block content %}
+{% call page_header("My Drop-off Appointments", "box-arrow-in-down", "Tell the centre staff your name when you arrive, so they can check you in.") %}
+  <a class="btn btn-eco btn-sm" href="/dropoffs"><i class="bi bi-plus-lg"></i> Book a drop-off</a>
+{% endcall %}
+
+<h2 class="h5">Upcoming</h2>
+{% for a in upcoming %}
+  <div class="card mb-3">
+    <div class="card-body d-flex flex-wrap align-items-center gap-3">
+      <div class="me-auto">
+        <div class="fw-semibold">{{ a.slot.slot_date.strftime("%A %d %B") }}, {{ a.slot.time_label }}</div>
+        <div class="small text-body-secondary"><a href="/centres/{{ a.slot.centre_id }}">{{ a.slot.centre.name }}</a> · {{ a.slot.centre.address }}</div>
+        {% if a.notes %}<div class="small text-body-secondary">{{ a.notes }}</div>{% endif %}
+        <div class="small mt-1">Appointment #{{ a.id }}</div>
+      </div>
+      {% if a.id in cancellable %}{{ post_button("/dropoffs/" ~ a.id ~ "/cancel", "Cancel", confirm="Cancel this appointment?") }}{% endif %}
+    </div>
+  </div>
+{% else %}
+  <p class="text-body-secondary">No upcoming appointments. <a href="/dropoffs">Choose a centre and time</a>.</p>
+{% endfor %}
+
+{% if earlier %}
+  <h2 class="h5 mt-4">Earlier and cancelled</h2>
+  <div class="table-responsive">
+    <table class="table align-middle">
+      <thead><tr><th>Date</th><th>Time</th><th>Centre</th><th>Status</th><th>Arrived</th></tr></thead>
+      <tbody>
+        {% for a in earlier %}
+          <tr>
+            <td class="text-nowrap">{{ a.slot.slot_date.strftime("%a %d %b %Y") }}</td>
+            <td class="text-nowrap">{{ a.slot.time_label }}</td>
+            <td>{{ a.slot.centre.name }}</td>
+            <td>{{ status_badge(a.display_status) }}</td>
+            <td>{{ a.checked_in_at.strftime("%H:%M") if a.checked_in_at else "—" }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endif %}
+{% endblock %}

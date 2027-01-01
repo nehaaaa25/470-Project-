@@ -44,7 +44,7 @@
             <td class="text-nowrap">{{ b.time_label }}</td>
             <td>{{ b.slot.zone.name }}</td>
             <td>{{ status_badge(b.status) }}</td>
-            <td class="text-end">{% if b.status == "scheduled" %}<a class="btn btn-sm btn-outline-warning" href="/complaints/new?booking_id={{ b.id }}">Report missed</a>{% endif %}</td>
+            <td class="text-end">{% if b.status in ("scheduled", "delayed", "missed") %}<a class="btn btn-sm btn-outline-warning" href="/complaints/new?booking_id={{ b.id }}">Report missed</a>{% endif %}</td>
           </tr>
         {% endfor %}
       </tbody>

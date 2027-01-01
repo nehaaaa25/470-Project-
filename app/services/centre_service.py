@@ -1,9 +1,9 @@
 """Business rules for #14 Collection Centre Management."""
-from sqlalchemy import func, or_, select
+from sqlalchemy import delete, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
-from app.models import CollectionCentre, MaterialCategory, centre_materials
+from app.models import CollectionCentre, DropOffAppointment, DropOffSlot, MaterialCategory, centre_materials
 from app.services import validation as v
 from app.services.validation import ServiceError
 
@@ -84,5 +84,11 @@ def save_centre(
 
 
 def delete_centre(db: Session, centre: CollectionCentre) -> None:
+    booked = db.scalar(select(DropOffAppointment.id).join(DropOffAppointment.slot)
+                       .where(DropOffSlot.centre_id == centre.id).limit(1))
+    if booked is not None:
+        raise ServiceError("This centre has drop-off appointment records, so it cannot be deleted. "
+                           "Edit it and untick 'active' instead.")
+    db.execute(delete(DropOffSlot).where(DropOffSlot.centre_id == centre.id))  # empty slots go with the centre (#7)
     db.delete(centre)
     db.commit()

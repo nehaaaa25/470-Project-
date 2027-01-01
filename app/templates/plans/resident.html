@@ -134,7 +134,7 @@
               <a class="btn btn-sm btn-outline-secondary" href="/payments/receipts/{{ b.paid_payment.receipt.receipt_no }}">Receipt</a>
             {% endif %}
             {% if b.slot %}<a class="btn btn-sm btn-outline-secondary" href="/pickups/my">Manage</a>{% endif %}
-            {% if b.status == "scheduled" and b.scheduled_date <= today() %}
+            {% if b.status in ("scheduled", "delayed", "missed") and b.scheduled_date <= today() %}
               <a class="btn btn-sm btn-outline-warning" href="/complaints/new?booking_id={{ b.id }}">Report missed</a>
             {% endif %}
           </td>

@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_header, input, error_alert %}
+{% block title %}Book a Drop-off{% endblock %}
+{% block content %}
+{% call page_header("Book a Drop-off", "box-arrow-in-down", "Reserve a time to bring your waste to a recycling centre.") %}
+  <a class="btn btn-outline-secondary btn-sm" href="/dropoffs/my"><i class="bi bi-list-check"></i> My appointments</a>
+{% endcall %}
+{{ error_alert(error) }}
+
+{% if centre %}
+  <ul class="nav nav-pills mb-3 small" aria-label="Recycling centre">
+    {% for c in centres %}
+      <li class="nav-item"><a class="nav-link {% if c.id == centre.id %}active{% endif %}" href="/dropoffs?centre={{ c.id }}">{{ c.name }}</a></li>
+    {% endfor %}
+  </ul>
+  <div class="small text-body-secondary mb-3">
+    <div><i class="bi bi-geo-alt"></i> {{ centre.address }} · {{ centre.opening_hours }}</div>
+    <div><i class="bi bi-recycle"></i> Accepts {{ centre.materials|map(attribute="name")|join(", ") }}</div>
+  </div>
+{% endif %}
+
+{% if days %}
+<form method="post" action="/dropoffs/book?centre={{ centre.id }}">
+  <div class="card mb-4">
+    <div class="card-body">
+      {% for day, slots in days %}
+        <fieldset class="{% if not loop.last %}border-bottom pb-3 mb-3{% endif %}">
+          <legend class="h6">{{ day.strftime("%A %d %B") }}</legend>
+          <div class="d-flex flex-wrap gap-2">
+            {% for s in slots %}
+              {% set full = s.available_spots == 0 %}
+              <input class="btn-check" type="radio" name="slot_id" id="slot-{{ s.id }}" value="{{ s.id }}" required autocomplete="off"
+                     {% if full %}disabled{% elif form.slot_id|string == s.id|string %}checked{% endif %}>
+              <label class="btn btn-outline-success text-start" for="slot-{{ s.id }}">
+                <span class="d-block fw-semibold">{{ s.time_label }}</span>
+                <span class="d-block small">{% if full %}Full{% else %}{{ s.available_spots }} of {{ s.capacity }} places free{% endif %}</span>
+              </label>
+            {% endfor %}
+          </div>
+        </fieldset>
+      {% endfor %}
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-body">
+      <div class="mb-3">{{ input("notes", "What are you bringing?", form, attrs='maxlength="255" placeholder="e.g. 3 bags of cardboard, 1 box of cans"') }}</div>
+      <button class="btn btn-eco" type="submit" {% if not can_book %}disabled{% endif %}>Book this drop-off</button>
+    </div>
+  </div>
+</form>
+{% else %}
+  <div class="alert alert-info"><i class="bi bi-info-circle"></i>
+    {% if centre %}{{ centre.name }} has no open appointment times for the next {{ book_ahead_days }} days. Try another centre.
+    {% else %}There are no active recycling centres yet.{% endif %}
+  </div>
+{% endif %}
+{% endblock %}

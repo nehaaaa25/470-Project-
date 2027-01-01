@@ -16,7 +16,10 @@
         <a class="btn btn-eco" href="/analytics"><i class="bi bi-graph-up-arrow"></i> Analytics</a>
         <a class="btn btn-eco-soft" href="/complaints"><i class="bi bi-exclamation-circle"></i> Complaints</a>
       {% elif has_role(current_user, 'collector') %}
-        <a class="btn btn-eco" href="/history/record"><i class="bi bi-plus-lg"></i> Record collection</a>
+        <a class="btn btn-eco" href="/rounds"><i class="bi bi-signpost-split"></i> My rounds</a>
+        <a class="btn btn-eco-soft" href="/history/record"><i class="bi bi-plus-lg"></i> Record collection</a>
+      {% elif has_role(current_user, 'centre_staff') %}
+        <a class="btn btn-eco" href="/dropoffs"><i class="bi bi-check2-square"></i> Check in drop-offs</a>
       {% elif has_role(current_user, 'recycler') %}
         <a class="btn btn-eco" href="/marketplace"><i class="bi bi-shop"></i> Browse marketplace</a>
       {% elif has_role(current_user, 'sponsor') %}

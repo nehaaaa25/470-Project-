@@ -50,6 +50,17 @@ FEATURES = [
         "blurb": "Book a collection time slot for your sorted waste, then move or cancel it before the cut-off.",
     },
     {
+        "no": 7, "title": "Recycling Centre Drop-off Appointments", "short": "Drop-offs", "owner": "Esha",
+        "url": "/dropoffs", "icon": "box-arrow-in-down",
+        "roles": ("resident", "centre_staff", "manager", "administrator"),
+        "blurb": "Reserve a time to bring waste to a recycling centre; centre staff check residents in on arrival.",
+    },
+    {
+        "no": 8, "title": "Collector Assignment & Collection Rounds", "short": "Rounds", "owner": "Esha",
+        "url": "/rounds", "icon": "signpost-split", "roles": ("collector", "manager", "administrator"),
+        "blurb": "Assign pickups to collectors, work through the round sheet and record every stop's outcome.",
+    },
+    {
         "no": 9, "title": "Missed Pickup Complaints", "short": "Complaints", "owner": "Esha",
         "url": "/complaints", "icon": "exclamation-circle", "roles": ("resident", "manager", "administrator"),
         "blurb": "Report a missed pickup, track review status and accept a new pickup time slot.",

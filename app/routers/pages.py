@@ -1,9 +1,12 @@
 """CONTROLLER: home page, dashboard, health check."""
+from datetime import date
+
 from fastapi import APIRouter, Request
 from sqlalchemy import func, select, text
 
 from app.dependencies import DbSession, LoggedInUser
 from app.models import (
+    AppointmentStatus,
     CollectionCentre,
     CollectionRecord,
     ComplaintStatus,
@@ -25,7 +28,8 @@ from app.models import (
     Sponsor,
 )
 from app.services import (
-    analytics_service, chat_service, history_service, pickup_service, plan_service, points_service, special_item_service,
+    analytics_service, chat_service, dropoff_service, history_service, pickup_service, plan_service, points_service,
+    round_service, special_item_service,
 )
 from app.services.auth_service import FIELD_LABELS, PROFILE_FIELDS
 from app.templating import render
@@ -85,6 +89,9 @@ def _stats(db, user) -> list[dict]:
              "url": "/plans"},
             {"label": "Booked pickup slots", "value": len(pickup_service.upcoming_bookings(db, user)),
              "url": "/pickups/my"},
+            {"label": "Booked drop-offs",
+             "value": sum(dropoff_service.is_upcoming(a) for a in dropoff_service.my_appointments(db, user)),
+             "url": "/dropoffs/my"},
             {"label": "Eco-points (issued)", "value": wallet.issued_balance, "url": "/wallet"},
             {"label": "Total recycled", "value": f"{history.total_collected_kg:g} kg", "url": "/history"},
             {"label": "Pending requests", "value": counts["pending"], "url": "/special-items?status=pending"},
@@ -122,8 +129,22 @@ def _stats(db, user) -> list[dict]:
                                 .where(Reward.sponsor_id == user.id)),
              "url": f"/sponsors/{user.id}"},
         ]
-    if role == Role.COLLECTOR:
+    if role == Role.CENTRE_STAFF:
+        centres = dropoff_service.managed_centres(db, user)
+        appointments = dropoff_service.appointments_on(db, date.today(), [c.id for c in centres])
         return [
+            {"label": "Your centre", "value": centres[0].name if centres else "Not assigned", "url": None},
+            {"label": "Drop-offs waiting today", "value": sum(a.status == AppointmentStatus.BOOKED for a in appointments),
+             "url": "/dropoffs"},
+            {"label": "Checked in today", "value": sum(a.status == AppointmentStatus.CHECKED_IN for a in appointments),
+             "url": "/dropoffs"},
+        ]
+    if role == Role.COLLECTOR:
+        rounds = round_service.rounds_of(db, user)
+        return [
+            {"label": "Stops to accept", "value": sum(r.waiting_count for r in rounds), "url": "/rounds"},
+            {"label": "Stops left today", "value": sum(len(r.live_stops) - r.done_count for r in rounds
+                                                       if r.round_date == date.today()), "url": "/rounds"},
             {"label": "Your service zones", "value": len(user.zones), "url": None},
             {"label": "Collections recorded",
              "value": _count(db, CollectionRecord, CollectionRecord.collector_id == user.id),

@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_header, status_badge, post_button %}
+{% block title %}Drop-off Check-in{% endblock %}
+{% block content %}
+{% call page_header("Drop-off Check-in", "box-arrow-in-down", "Appointments and arrivals, day by day.") %}
+  <a class="btn btn-outline-secondary btn-sm" href="/dropoffs/slots"><i class="bi bi-clock"></i> Time slots{% if has_role(current_user, 'manager', 'administrator') %} &amp; staff{% endif %}</a>
+{% endcall %}
+
+{% if not centres %}
+  <div class="alert alert-info"><i class="bi bi-info-circle"></i>
+    {% if has_role(current_user, 'centre_staff') %}You are not assigned to a centre yet. Ask a manager to assign you.{% else %}There are no centres yet.{% endif %}
+  </div>
+{% else %}
+{% set keep = "&centre=" ~ centre if centre else "" %}
+<form method="get" action="/dropoffs" class="d-flex flex-wrap gap-2 mb-3">
+  <a class="btn btn-sm btn-outline-secondary" href="/dropoffs?day={{ previous_day.isoformat() }}{{ keep }}" aria-label="Previous day"><i class="bi bi-chevron-left"></i></a>
+  <input class="form-control form-control-sm w-auto" type="date" name="day" value="{{ day.isoformat() }}" aria-label="Day">
+  <a class="btn btn-sm btn-outline-secondary" href="/dropoffs?day={{ next_day.isoformat() }}{{ keep }}" aria-label="Next day"><i class="bi bi-chevron-right"></i></a>
+  {% if centres|length > 1 %}
+    <select class="form-select form-select-sm w-auto" name="centre" aria-label="Centre">
+      <option value="0">All centres</option>
+      {% for c in centres %}<option value="{{ c.id }}" {% if c.id == centre %}selected{% endif %}>{{ c.name }}</option>{% endfor %}
+    </select>
+  {% endif %}
+  <button class="btn btn-sm btn-outline-secondary" type="submit">Show</button>
+</form>
+
+<h2 class="h5">{{ "Today" if day == today() else day.strftime("%A %d %B %Y") }}{% if centres|length == 1 %} at {{ centres[0].name }}{% endif %}
+  <span class="small text-body-secondary fw-normal">{{ arrived }} of {{ expected }} checked in</span></h2>
+<div class="table-responsive">
+  <table class="table align-middle">
+    <thead><tr><th>Time</th><th>Resident</th>{% if centres|length > 1 %}<th>Centre</th>{% endif %}<th>Bringing</th><th>Status</th><th></th></tr></thead>
+    <tbody>
+      {% for a in appointments %}
+        <tr>
+          <td class="text-nowrap">{{ a.slot.time_label }}</td>
+          <td>{{ a.resident.name }}<div class="small text-body-secondary">#{{ a.id }}{% if a.resident.phone %} · {{ a.resident.phone }}{% endif %}</div></td>
+          {% if centres|length > 1 %}<td class="small">{{ a.slot.centre.name }}</td>{% endif %}
+          <td class="small">{{ a.notes or "—" }}</td>
+          <td>{{ status_badge(a.display_status) }}
+            {% if a.checked_in_at %}<div class="small text-body-secondary">{{ a.checked_in_at.strftime("%H:%M") }}{% if a.checked_in_by %} by {{ a.checked_in_by.name }}{% endif %}</div>{% endif %}</td>
+          <td class="text-end">{% if a.status == "booked" and day == today() %}{{ post_button("/dropoffs/" ~ a.id ~ "/check-in", "Check in", style="eco", icon="check-lg") }}{% endif %}</td>
+        </tr>
+      {% else %}
+        <tr><td colspan="6" class="text-body-secondary">No appointments on this day.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_header %}
+{% block title %}Collection Rounds{% endblock %}
+{% block content %}
+{{ page_header("Collection Rounds", "signpost-split", "Assign each day's pickups to collectors and follow their rounds.") }}
+
+<form method="get" action="/rounds" class="d-flex flex-wrap gap-2 mb-3">
+  <a class="btn btn-sm btn-outline-secondary" href="/rounds?day={{ previous_day.isoformat() }}" aria-label="Previous day"><i class="bi bi-chevron-left"></i></a>
+  <input class="form-control form-control-sm w-auto" type="date" name="day" value="{{ day.isoformat() }}" aria-label="Day">
+  <a class="btn btn-sm btn-outline-secondary" href="/rounds?day={{ next_day.isoformat() }}" aria-label="Next day"><i class="bi bi-chevron-right"></i></a>
+  <button class="btn btn-sm btn-outline-secondary" type="submit">Show</button>
+</form>
+
+<h2 class="h5">{{ "Never assigned" if past else "To assign" }}, {{ "today" if day == today() else day.strftime("%A %d %B") }}</h2>
+<form method="post" action="/rounds/assign">
+  <input type="hidden" name="day" value="{{ day.isoformat() }}">
+  <div class="table-responsive mb-3">
+    <table class="table align-middle">
+      <thead><tr>{% if not past %}<th></th>{% endif %}<th>Time</th><th>Resident</th><th>Address</th><th>Zone</th><th>Type</th></tr></thead>
+      <tbody>
+        {% for b in bookings %}
+          {% set refused = b.stops|selectattr("assignment_status", "equalto", "refused")|list %}
+          <tr>
+            {% if not past %}<td><input class="form-check-input" type="checkbox" name="booking_ids" value="{{ b.id }}" id="booking-{{ b.id }}" aria-label="Choose pickup {{ b.id }}"></td>{% endif %}
+            <td class="text-nowrap">{{ b.time_label or "Any time" }}</td>
+            <td><label for="booking-{{ b.id }}">{{ b.resident.name }}</label></td>
+            <td class="small">{{ b.address }}{% if b.notes %}<div class="text-body-secondary">{{ b.notes }}</div>{% endif %}
+              {% for s in refused %}<div class="text-danger">Refused by {{ s.round.collector.name }}{% if s.note %}: {{ s.note }}{% endif %}</div>{% endfor %}</td>
+            <td>{{ b.slot.zone.name if b.slot else "—" }}</td>
+            <td class="small">{{ b.type_label }}</td>
+          </tr>
+        {% else %}
+          <tr><td colspan="6" class="text-body-secondary">{{ "Every pickup of this day was assigned." if past else "No pickups are waiting to be assigned for this day." }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if bookings and not past %}
+    {% if collectors %}
+      <div class="d-flex flex-wrap gap-2 mb-4">
+        <select class="form-select w-auto" name="collector_id" aria-label="Collector" required>
+          <option value="">Choose a collector</option>
+          {% for c in collectors %}<option value="{{ c.id }}">{{ c.name }}{% if c.availability_status == "busy" %} (busy){% endif %}{% if c.zones %} · {{ c.zones|map(attribute="name")|join(", ") }}{% endif %}</option>{% endfor %}
+        </select>
+        <button class="btn btn-eco" type="submit">Assign chosen pickups</button>
+      </div>
+    {% else %}<p>No collector is available. Add or update one under <a href="/zones#collectors">Zones &amp; Collectors</a>.</p>{% endif %}
+  {% endif %}
+</form>
+
+<h2 class="h5">Rounds on this day</h2>
+{% set show_collector = true %}
+{% for r in rounds %}{% include "rounds/_round_card.html" %}{% else %}<p class="text-body-secondary">No rounds yet.</p>{% endfor %}
+{% endblock %}
