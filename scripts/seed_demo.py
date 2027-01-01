@@ -25,6 +25,8 @@ from app.models import (
     ComplaintStatus,
     Collector,
     DisputeStatus,
+    CollectionRound,
+    CollectionStop,
     DropOffSlot,
     EcoPointsWallet,
     MarketplaceListing,
@@ -271,6 +273,19 @@ def seed_demo_users(db: Session) -> None:
             description="Sorted bins were placed at the main gate before 8:00 AM, but no truck arrived.",
             status=ComplaintStatus.PENDING.value,
         ))
+
+    # Today's round for the demo collector (#8): two stops to accept, and one pickup the manager can still assign.
+    demo_collector = db.scalar(select(Collector).where(Collector.email == "collector@ecowaste.test"))
+    demo_manager = db.scalar(select(User).where(User.email == "manager@ecowaste.test"))
+    if demo_resident and shop and demo_collector and db.scalar(select(CollectionRound)) is None:
+        todays = [PickupBooking(resident_id=person.id, pickup_type=kind.value, scheduled_date=date.today(),
+                                address=person.address, notes=notes, status=BookingStatus.SCHEDULED.value)
+                  for person, kind, notes in ((demo_resident, PickupType.REGULAR, "Weekly household pickup"),
+                                              (shop, PickupType.EXTRA, "6 flattened cardboard boxes"),
+                                              (shop, PickupType.EXTRA, "2 sacks of plastic bottles"))]
+        db.add_all(todays)
+        db.add(CollectionRound(collector=demo_collector, created_by=demo_manager, round_date=date.today(), stops=[
+            CollectionStop(booking=b, sequence_no=n) for n, b in enumerate(todays[:2], 1)]))
 
     # Give the demo resident a seeded Eco-Points wallet with issued, pending, disputed, and audited entries (#19).
     demo_admin = db.scalar(select(User).where(User.email == "admin@ecowaste.test"))

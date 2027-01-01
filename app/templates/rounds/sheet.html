@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_header, status_badge, post_button %}
+{% block title %}Round Sheet{% endblock %}
+{% block content %}
+<nav aria-label="breadcrumb"><ol class="breadcrumb small">
+  <li class="breadcrumb-item"><a href="/rounds{% if not own %}?day={{ round.round_date.isoformat() }}{% endif %}">Collection rounds</a></li>
+  <li class="breadcrumb-item active" aria-current="page">Round #{{ round.id }}</li>
+</ol></nav>
+{% call page_header("Round Sheet, " ~ round.round_date.strftime("%a %d %b %Y"), "signpost-split", round.collector.name ~ " · " ~ round.done_count ~ " of " ~ round.live_stops|length ~ " stops have an outcome") %}
+  {{ status_badge(round.status) }}
+  {% if own and round.is_open and round.waiting_count > 1 %}{{ post_button("/rounds/" ~ round.id ~ "/accept-all", "Accept all", style="outline-success") }}{% endif %}
+{% endcall %}
+
+{% for s in round.stops %}
+  {% set b = s.booking %}
+  <div class="card mb-3 {% if not s.is_live %}opacity-75{% endif %}" id="stop-{{ s.id }}">
+    <div class="card-body">
+      <div class="d-flex flex-wrap align-items-start gap-2">
+        <span class="badge rounded-pill bg-eco">{{ s.sequence_no }}</span>
+        <div class="me-auto">
+          <div class="fw-semibold {% if not s.is_live %}text-decoration-line-through{% endif %}">{{ b.address }}</div>
+          <div class="small text-body-secondary">{{ b.time_label or "Any time" }} · {{ b.resident.name }}{% if b.resident.phone %} · <a href="tel:{{ b.resident.phone }}">{{ b.resident.phone }}</a>{% endif %}</div>
+          <div class="small text-body-secondary">{{ b.type_label }}{% if b.slot %} · {{ b.slot.zone.name }}{% endif %}{% if b.notes %} · {{ b.notes }}{% endif %}</div>
+          {% if s.note %}<div class="small mt-1">Note: {{ s.note }}</div>{% endif %}
+        </div>
+        {% if s.assignment_status != "refused" and not s.is_live %}<span class="badge text-bg-secondary">Moved or cancelled</span>
+        {% else %}{{ status_badge(s.outcome or s.assignment_status) }}{% endif %}
+        {% if not own and round.is_open and s.is_live and not s.outcome %}
+          {{ post_button("/rounds/" ~ round.id ~ "/stops/" ~ s.id ~ "/remove", "Remove", confirm="Take this stop off the round?") }}
+        {% endif %}
+      </div>
+
+      {% if own and round.is_open and s.is_live %}
+        {% if s.assignment_status == "pending" %}
+          <form method="post" action="/rounds/{{ round.id }}/stops/{{ s.id }}/answer" class="d-flex flex-wrap gap-2 mt-3">
+            <button type="submit" disabled hidden></button>{# so Enter in the text box does not choose the first button #}
+            <button class="btn btn-sm btn-eco" type="submit" name="choice" value="accept">Accept</button>
+            <input class="form-control form-control-sm w-auto" name="reason" maxlength="255" placeholder="Reason (optional)" aria-label="Reason for refusing">
+            <button class="btn btn-sm btn-outline-danger" type="submit" name="choice" value="refuse">Refuse</button>
+          </form>
+        {% elif started %}
+          <form method="post" action="/rounds/{{ round.id }}/stops/{{ s.id }}/outcome" class="d-flex flex-wrap gap-2 mt-3">
+            <button type="submit" disabled hidden></button>{# so Enter in the text box does not choose the first button #}
+            {% for o in outcomes %}
+              {% set colour = {"collected": "success", "delayed": "warning", "missed": "danger"}[o.value] %}
+              <button class="btn btn-sm btn-{{ '' if s.outcome == o.value else 'outline-' }}{{ colour }}" type="submit" name="outcome" value="{{ o.value }}" aria-pressed="{{ 'true' if s.outcome == o.value else 'false' }}">{{ o.value|capitalize }}</button>
+            {% endfor %}
+            <input class="form-control form-control-sm w-auto" name="note" maxlength="255" value="{{ s.note or '' }}" placeholder="Note (optional)" aria-label="Note">
+            {% if s.outcome == "collected" %}<a class="btn btn-sm btn-outline-secondary" href="/history/record?resident_id={{ b.resident_id }}&booking_id={{ b.id }}">Record weights</a>{% endif %}
+          </form>
+        {% endif %}
+      {% endif %}
+    </div>
+  </div>
+{% endfor %}
+
+{% if round.is_open %}
+  {% if own and not started %}<p class="text-body-secondary">You can record outcomes from {{ round.round_date.strftime("%A %d %B") }}.</p>{% endif %}
+  {% if round.can_close() %}
+    {{ post_button("/rounds/" ~ round.id ~ "/close", "Close round", style="eco", size="md", confirm="Close this round? Outcomes can no longer be changed.") }}
+  {% else %}
+    <button class="btn btn-eco" type="button" disabled>Close round</button>
+    <span class="small text-body-secondary ms-2">Every stop needs an outcome first.</span>
+  {% endif %}
+{% else %}
+  <p class="text-body-secondary">Closed on {{ round.closed_at.strftime("%d %b %Y at %H:%M") }}.</p>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_header %}
+{% block title %}My Collection Rounds{% endblock %}
+{% block content %}
+{{ page_header("My Collection Rounds", "signpost-split", "Accept your stops, then record what happened at each one.") }}
+{% set show_collector = false %}
+<h2 class="h5">Open</h2>
+{% for r in open_rounds %}{% include "rounds/_round_card.html" %}{% else %}
+  <p class="text-body-secondary">No open rounds. New ones appear here when a manager assigns pickups to you.</p>
+{% endfor %}
+{% if closed_rounds %}
+  <h2 class="h5 mt-4">Closed</h2>
+  {% for r in closed_rounds %}{% include "rounds/_round_card.html" %}{% endfor %}
+{% endif %}
+{% endblock %}

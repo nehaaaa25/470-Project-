@@ -9,7 +9,8 @@ Rules:
 - Collection weights must be > 0; non-recyclable or contaminated items earn 0 points,
   partially contaminated items earn 50%, and properly sorted recyclable items earn
   round(weight_kg * points_per_kg).
-- Recording a collection linked to a scheduled PickupBooking marks that booking completed.
+- Recording a collection linked to a PickupBooking marks that booking completed, and its stop on an
+  open collection round as collected (#8).
 """
 from datetime import date, datetime
 
@@ -33,6 +34,7 @@ from app.models import (
     ServiceZone,
     User,
 )
+from app.services import round_service
 from app.services import validation as v
 from app.services.validation import ServiceError
 
@@ -159,12 +161,15 @@ def list_household_summaries(db: Session) -> list[dict]:
 
 
 def eligible_bookings_for_resident(db: Session, resident_id: int) -> list[PickupBooking]:
+    """Scheduled pickups, and ones the collector already marked on the round sheet (#8) but did not weigh yet."""
+    weighed = select(CollectionRecord.booking_id).where(CollectionRecord.booking_id.is_not(None))
     return list(
         db.scalars(
             select(PickupBooking)
             .where(
                 PickupBooking.resident_id == resident_id,
-                PickupBooking.status == BookingStatus.SCHEDULED.value,
+                PickupBooking.status.in_([BookingStatus.SCHEDULED, BookingStatus.DELAYED, BookingStatus.COMPLETED]),
+                PickupBooking.id.not_in(weighed),
             )
             .order_by(PickupBooking.scheduled_date.desc(), PickupBooking.id.desc())
         )
@@ -299,7 +304,9 @@ def record_collection(
 
     record.refresh_overall_quality()
     record.refresh_acceptance_status()
-    if booking is not None and booking.status == BookingStatus.SCHEDULED:
+    if booking is not None:
+        round_service.booking_was_weighed(booking)
+    if booking is not None and booking.status in (BookingStatus.SCHEDULED, BookingStatus.DELAYED, BookingStatus.MISSED):
         booking.status = BookingStatus.COMPLETED.value
 
     db.add(record)

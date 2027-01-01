@@ -181,14 +181,15 @@ def _record_form_ctx(
 
 
 @router.get("/record")
-def record_page(request: Request, db: DbSession, actor: RecorderUser, resident_id: int | None = None):
+def record_page(request: Request, db: DbSession, actor: RecorderUser, resident_id: int | None = None,
+                booking_id: int | None = None):
     form = None
     if resident_id is not None:
         res = found(db.get(Resident, resident_id), "Resident")
         form = {
             "resident_id": str(res.id),
             "collected_date": date.today().isoformat(),
-            "booking_id": "",
+            "booking_id": str(booking_id or ""),  # the round sheet (#8) links here with its booking
             "collector_id": str(actor.id) if actor.role == Role.COLLECTOR else "",
             "points_status": PointsIssueStatus.ISSUED.value,
             "quality_note": "",

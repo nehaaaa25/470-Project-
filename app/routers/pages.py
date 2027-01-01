@@ -29,7 +29,7 @@ from app.models import (
 )
 from app.services import (
     analytics_service, chat_service, dropoff_service, history_service, pickup_service, plan_service, points_service,
-    special_item_service,
+    round_service, special_item_service,
 )
 from app.services.auth_service import FIELD_LABELS, PROFILE_FIELDS
 from app.templating import render
@@ -140,7 +140,11 @@ def _stats(db, user) -> list[dict]:
              "url": "/dropoffs"},
         ]
     if role == Role.COLLECTOR:
+        rounds = round_service.rounds_of(db, user)
         return [
+            {"label": "Stops to accept", "value": sum(r.waiting_count for r in rounds), "url": "/rounds"},
+            {"label": "Stops left today", "value": sum(len(r.live_stops) - r.done_count for r in rounds
+                                                       if r.round_date == date.today()), "url": "/rounds"},
             {"label": "Your service zones", "value": len(user.zones), "url": None},
             {"label": "Collections recorded",
              "value": _count(db, CollectionRecord, CollectionRecord.collector_id == user.id),

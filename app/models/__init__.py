@@ -36,6 +36,13 @@ from app.models.plan import (                                                   
 )
 from app.models.pickup import PickupSlot                                                   # #6  Esha
 from app.models.dropoff import AppointmentStatus, DropOffAppointment, DropOffSlot           # #7  Esha
+from app.models.round import (                                                             # #8  Esha
+    AssignmentStatus,
+    CollectionRound,
+    CollectionStop,
+    RoundStatus,
+    StopOutcome,
+)
 from app.models.marketplace import (                                                       # #2  Neha
     ListingStatus,
     MarketPickupStatus,
@@ -90,6 +97,7 @@ __all__ = [
     "BookingStatus", "PickupBooking", "PickupPlan", "PickupType", "PlanFrequency", "Subscription",
     "SubscriptionStatus",
     "PickupSlot",
+    "AssignmentStatus", "CollectionRound", "CollectionStop", "RoundStatus", "StopOutcome",
     "AppointmentStatus", "DropOffAppointment", "DropOffSlot",
     "ListingStatus", "MarketPickupStatus", "MarketplaceListing", "MarketplacePickup", "OfferStatus", "PurchaseOffer",
     "ChatMessage", "ChatRoom", "NegotiationChat",
