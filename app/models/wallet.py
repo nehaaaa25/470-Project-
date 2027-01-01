@@ -148,6 +148,9 @@ class PointsEntry(Base):
     status: Mapped[str] = mapped_column(String(20), default=PointsEntryStatus.PENDING.value, index=True)
     description: Mapped[str] = mapped_column(String(255))
     reference: Mapped[str | None] = mapped_column(String(80))
+    # The weighed handover that earned these points. The `record` relationship is added in history.py,
+    # and `redemption` (#16) in redemption.py.
+    record_id: Mapped[int | None] = mapped_column(ForeignKey("collection_records.id", ondelete="SET NULL"), index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.current_timestamp())
     issued_at: Mapped[datetime | None] = mapped_column(DateTime)
     reversed_at: Mapped[datetime | None] = mapped_column(DateTime)

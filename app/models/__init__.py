@@ -76,6 +76,7 @@ from app.models.wallet import (                                                 
     PointsEntryStatus,
     PointsEntryType,
 )
+from app.models.redemption import Redemption, RedemptionStatus                               # #16 Rifa
 from app.models.history import (                                                           # #15 Nowrin
     AcceptanceStatus,
     CollectionHistory,
@@ -109,6 +110,7 @@ __all__ = [
     "ComplaintStatus", "MissedPickupComplaint", "TIME_SLOTS", "TIME_SLOT_LABELS",
     "AuditLog", "DisputeStatus", "EcoPointsWallet", "PointsDispute", "PointsEntry", "PointsEntryStatus",
     "PointsEntryType",
+    "Redemption", "RedemptionStatus",
     "AcceptanceStatus", "CollectionHistory", "CollectionRecord", "CollectionRecordItem", "PointsIssueStatus",
     "QualityStatus",
     "HandoverEvent", "HandoverStatus",

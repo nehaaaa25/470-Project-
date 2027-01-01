@@ -168,8 +168,11 @@ def reward_edit(
 def reward_delete(request: Request, db: DbSession, admin: AdminUser, sponsor_id: int, reward_id: int):
     reward = _load_reward(db, sponsor_id, reward_id)
     name = reward.name
-    svc.delete_reward(db, reward)
-    flash(request, f"Reward '{name}' and its commitments deleted.", "info")
+    try:
+        svc.delete_reward(db, reward)
+        flash(request, f"Reward '{name}' and its commitments deleted.", "info")
+    except ServiceError as e:
+        flash(request, str(e), "danger")
     return _go(f"/sponsors/{sponsor_id}")
 
 
