@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_header, post_button %}
+{% block title %}Notifications{% endblock %}
+{% block content %}
+{% call page_header("Notifications", "bell", "Pickups, eco-points, rewards and challenges.") %}
+  {% if unread_notifications %}{{ post_button("/notifications/read-all", "Mark all as read", style="outline-secondary", icon="check2-all") }}{% endif %}
+{% endcall %}
+<ul class="nav nav-pills mb-3">
+  <li class="nav-item"><a class="nav-link {% if show != 'unread' %}active{% endif %}" href="/notifications">All</a></li>
+  <li class="nav-item"><a class="nav-link {% if show == 'unread' %}active{% endif %}" href="/notifications?show=unread">Unread{% if unread_notifications %} ({{ unread_notifications }}){% endif %}</a></li>
+</ul>
+<div class="list-group" id="notification-list">
+  {% for n in notifications %}
+    <form method="post" action="/notifications/{{ n.id }}/open">
+      <button type="submit" class="list-group-item list-group-item-action d-flex align-items-start gap-3">
+        <i class="bi bi-{{ n.icon }} fs-5 text-eco"></i>
+        <span class="me-auto">
+          <span class="d-block {% if not n.is_read %}fw-semibold{% endif %}">{{ n.message }}</span>
+          <span class="small text-body-secondary">{{ n.created_at.strftime("%d %b %Y, %H:%M") }}</span>
+        </span>
+        {% if not n.is_read %}<span class="badge text-bg-success">New</span>{% endif %}
+      </button>
+    </form>
+  {% else %}
+    <p class="text-body-secondary">{{ "Nothing unread." if show == "unread" else "No notifications yet." }}</p>
+  {% endfor %}
+</div>
+{% if notifications|length == limit %}<p class="small text-body-secondary mt-2">Showing the latest {{ limit }}.</p>{% endif %}
+{% endblock %}

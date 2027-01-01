@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models import Role, User
+from app.services import notification_service
 
 DbSession = Annotated[Session, Depends(get_db)]
 
@@ -29,6 +30,7 @@ def load_current_user(conn: HTTPConnection, db: DbSession) -> None:
     HTTPConnection (not Request) so it also runs for WebSocket connections (the #2 marketplace chat).
     """
     conn.state.user = None
+    conn.state.unread_notifications = 0  # the number on the bell (#18)
     user_id = conn.session.get("user_id")
     if user_id is None:
         return
@@ -37,6 +39,8 @@ def load_current_user(conn: HTTPConnection, db: DbSession) -> None:
         conn.session.pop("user_id", None)
     else:
         conn.state.user = user
+        if user.role == Role.RESIDENT:
+            conn.state.unread_notifications = notification_service.unread_count(db, user.id)
 
 
 def get_current_user(request: Request) -> User | None:

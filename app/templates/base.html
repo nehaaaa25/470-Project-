@@ -96,12 +96,20 @@
 
       <div class="d-flex align-items-center gap-2">
         {% if current_user %}
+          {% if has_role(current_user, 'resident') %}
+            <a class="btn btn-light border rounded-circle position-relative" href="/notifications" id="bell"
+               aria-label="Notifications{% if unread_notifications %}, {{ unread_notifications }} unread{% endif %}">
+              <i class="bi bi-bell"></i>
+              <span class="badge rounded-pill text-bg-danger position-absolute top-0 start-100 translate-middle" id="bell-count"
+                    {% if not unread_notifications %}hidden{% endif %}>{{ "99+" if unread_notifications > 99 else unread_notifications }}</span>
+            </a>
+          {% endif %}
           <div class="dropdown">
             <a class="d-flex align-items-center gap-2 text-decoration-none text-body dropdown-toggle px-2 py-1 rounded-pill border bg-white"
                href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
               <span class="eco-avatar">{{ current_user.name[:1]|upper }}</span>
               <span class="d-none sm-inline d-sm-inline small fw-semibold">{{ current_user.name }}</span>
-              <span class="badge rounded-pill text-bg-success-subtle text-success border border-success-subtle">{{ current_user.role_label }}</span>
+              <span class="d-none d-sm-inline badge rounded-pill text-bg-success-subtle text-success border border-success-subtle">{{ current_user.role_label }}</span>
             </a>
             <ul class="dropdown-menu dropdown-menu-end shadow-sm">
               <li><a class="dropdown-item" href="/dashboard"><i class="bi bi-grid"></i> Dashboard</a></li>
@@ -139,8 +147,10 @@
   </div>
 </div>
 
+{% if has_role(current_user, 'resident') %}<div class="toast-container position-fixed bottom-0 end-0 p-3" id="toasts"></div>{% endif %}
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script src="{{ url_for('static', path='js/app.js') }}"></script>
+{% if has_role(current_user, 'resident') %}<script src="{{ url_for('static', path='js/notifications.js') }}"></script>{% endif %}
 {% block scripts %}{% endblock %}
 </body>
 </html>

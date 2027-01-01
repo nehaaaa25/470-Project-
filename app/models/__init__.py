@@ -62,6 +62,7 @@ from app.models.challenge import (                                              
     TeamChat,
     TeamMember,
 )
+from app.models.notification import Notification, NotificationType                          # #18 Rifa
 from app.models.payment import (                                                           # #1, #2 Neha
     MarketplacePayment,
     Payment,
@@ -117,6 +118,7 @@ __all__ = [
     "ChatMessage", "ChatRoom", "NegotiationChat",
     "ActivityCompletion", "Challenge", "ChallengeActivity", "ChallengeParticipation", "ChallengeStatus",
     "Team", "TeamChat", "TeamMember",
+    "Notification", "NotificationType",
     "MarketplacePayment", "Payment", "PaymentMethod", "PaymentStatus", "PickupPayment", "Receipt",
     "SubscriptionPayment",
     "ComplaintStatus", "MissedPickupComplaint", "TIME_SLOTS", "TIME_SLOT_LABELS",

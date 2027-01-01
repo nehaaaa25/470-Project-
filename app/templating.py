@@ -40,6 +40,7 @@ def flash(request: Request, message: str, category: str = "success") -> None:
 def render(request: Request, name: str, context: dict[str, Any] | None = None, status_code: int = 200):
     ctx = {
         "current_user": getattr(request.state, "user", None),
+        "unread_notifications": getattr(request.state, "unread_notifications", 0),
         "flashes": request.session.pop("_flashes", []),
     }
     ctx.update(context or {})

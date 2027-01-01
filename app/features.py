@@ -81,6 +81,11 @@ FEATURES = [
         "blurb": "Join a neighbourhood team, complete challenge activities, chat live and climb the leaderboard.",
     },
     {
+        "no": 18, "title": "Real-Time Notification System", "short": "Notifications", "owner": "Rifa",
+        "url": "/notifications", "icon": "bell", "roles": ("resident",),
+        "blurb": "Hear at once about pickups, booking changes, eco-points, rewards and challenges.",
+    },
+    {
         "no": 11, "title": "Weighed Waste Handover & Quality Inspection", "short": "Handovers", "owner": "Nowrin",
         "url": "/handovers", "icon": "clipboard-check", "roles": ("resident", "collector", "manager", "administrator"),
         "blurb": "Check the weights and sorting quality recorded at pickup, then confirm or dispute them.",
