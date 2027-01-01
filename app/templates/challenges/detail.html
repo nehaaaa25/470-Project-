@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_header, status_badge, post_button %}
+{% block title %}{{ challenge.title }}{% endblock %}
+{% block content %}
+{% set base = "/challenges/" ~ challenge.id %}
+{% set is_admin = has_role(current_user, 'administrator') %}
+<nav aria-label="breadcrumb"><ol class="breadcrumb small">
+  <li class="breadcrumb-item"><a href="/challenges">Challenges</a></li>
+  <li class="breadcrumb-item active" aria-current="page">{{ challenge.title }}</li>
+</ol></nav>
+{% call page_header(challenge.title, "trophy", challenge.start_date.strftime("%d %b") ~ " – " ~ challenge.end_date.strftime("%d %b %Y")) %}
+  {{ status_badge(state) }}
+  {% if is_admin %}
+    {% if state != "cancelled" %}<a class="btn btn-outline-secondary btn-sm" href="{{ base }}/edit"><i class="bi bi-pencil"></i> Edit</a>{% endif %}
+    {% if not challenge.participations %}{{ post_button(base ~ "/delete", "Delete", icon="trash", confirm="Delete this challenge?") }}
+    {% elif state in ("upcoming", "active") %}{{ post_button(base ~ "/cancel", "Cancel challenge", icon="x-circle", confirm="Cancel this challenge for all teams?") }}{% endif %}
+  {% endif %}
+{% endcall %}
+{% if challenge.description %}<p>{{ challenge.description }}</p>{% endif %}
+
+<div class="row g-4">
+  <div class="col-12 col-lg-5">
+    <div class="card">
+      <div class="card-body">
+        <h2 class="h6">Activities</h2>
+        {% if not is_admin and state in ("upcoming", "active") %}
+          {% if not member %}
+            <p class="small text-body-secondary">You need a team first. <a href="/challenges/teams">Find or start a team</a>.</p>
+          {% elif not mine %}
+            <p class="small text-body-secondary mb-2">{{ member.team.name }} does not take part yet.</p>
+            <div class="mb-3">{{ post_button(base ~ "/join", "Join with " ~ member.team.name, style="eco", icon="flag") }}</div>
+          {% elif state == "upcoming" %}
+            <p class="small text-body-secondary">{{ member.team.name }} takes part. You can tick activities from {{ challenge.start_date.strftime("%d %b") }}.</p>
+          {% endif %}
+        {% endif %}
+        <ul class="list-group list-group-flush">
+          {% for a in challenge.activities %}
+            <li class="list-group-item px-0 d-flex align-items-center gap-2 text-nowrap">
+              <i class="bi bi-{{ 'check-circle-fill text-success' if a.id in done else 'circle text-body-tertiary' }}"></i>
+              <span class="me-auto text-wrap">{{ a.title }}</span>
+              {% if state == "active" and a.id in done %}{{ post_button(base ~ "/activities/" ~ a.id ~ "/undo", "Undo", style="link") }}
+              {% elif state == "active" and mine %}{{ post_button(base ~ "/activities/" ~ a.id ~ "/complete", "I did this", style="outline-success") }}{% endif %}
+            </li>
+          {% endfor %}
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-12 col-lg-7">
+    <h2 class="h6">{{ "Final ranking" if state == "finished" else "Leaderboard" }}</h2>
+    <div class="table-responsive">
+      <table class="table align-middle">
+        <thead><tr><th>Rank</th><th>Team</th><th class="text-end">Activities</th><th class="text-end">Active members</th></tr></thead>
+        <tbody>
+          {% for rank, p in leaderboard %}
+            <tr {% if mine and p.id == mine.id %}class="table-success"{% endif %}>
+              <td class="fw-semibold">{{ rank }}</td>
+              <td>{{ p.team.name }}{% if mine and p.id == mine.id %} <span class="small text-body-secondary">(your team)</span>{% endif %}
+                <div class="small text-body-secondary">{{ p.team.zone.name }}</div></td>
+              <td class="text-end">{{ p.activities_completed }}</td>
+              <td class="text-end">{{ p.active_members }}</td>
+            </tr>
+          {% else %}
+            <tr><td colspan="4" class="text-body-secondary">No teams yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <p class="small text-body-secondary">Most completed activities first. With equal activities, the team with more active members (people who did at least one) is higher.</p>
+  </div>
+</div>
+{% endblock %}

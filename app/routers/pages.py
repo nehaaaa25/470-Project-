@@ -33,6 +33,7 @@ from app.models import (
 from app.services import (
     analytics_service, batch_service, chat_service, dropoff_service, handover_service, history_service, pickup_service,
     plan_service, points_service, redemption_service, round_service, special_item_service,
+    team_service,
 )
 from app.services.auth_service import FIELD_LABELS, PROFILE_FIELDS
 from app.templating import render
@@ -118,6 +119,7 @@ def _stats(db, user) -> list[dict]:
                                                         MarketplaceListing.status == ListingStatus.OPEN),
              "url": "/marketplace"},
             {"label": "Unread chat messages", "value": chat_service.unread_count(db, user), "url": "/marketplace"},
+            {"label": "Unread team messages", "value": team_service.unread_count(db, user), "url": "/challenges"},
             {"label": "Materials in guide", "value": _count(db, MaterialCategory), "url": "/materials"},
         ]
     if role == Role.RECYCLER:

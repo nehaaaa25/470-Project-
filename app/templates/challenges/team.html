@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_header, post_button %}
+{% block title %}{{ team.name }}{% endblock %}
+{% block content %}
+<nav aria-label="breadcrumb"><ol class="breadcrumb small">
+  <li class="breadcrumb-item"><a href="/challenges">Challenges</a></li>
+  <li class="breadcrumb-item"><a href="/challenges/teams">Teams</a></li>
+  <li class="breadcrumb-item active" aria-current="page">{{ team.name }}</li>
+</ol></nav>
+{% call page_header(team.name, "people", team.zone.name) %}
+  {{ post_button("/challenges/teams/leave", "Leave team", icon="box-arrow-right",
+                 confirm="Leave this team? What you already did keeps counting for it.") }}
+{% endcall %}
+<div class="row g-4">
+  <div class="col-12 col-lg-8" id="chat">
+    <div class="card chat-card">
+      <div class="card-header d-flex align-items-center gap-2">
+        <i class="bi bi-chat-dots text-eco"></i><strong class="me-auto">Team chat</strong>
+        <span class="badge text-bg-light border" id="chat-status">Connecting…</span>
+      </div>
+      <div class="card-body chat-messages" id="chat-messages" data-user-id="{{ current_user.id }}">
+        {% for m in messages %}
+          <div class="chat-msg {{ 'mine' if m.sender_id == current_user.id else 'theirs' }}">
+            <div class="chat-bubble">{{ m.content }}</div>
+            <div class="chat-meta">{{ m.sender.name }} · {{ m.sent_at.strftime("%d %b, %H:%M") }}</div>
+          </div>
+        {% else %}
+          <p class="text-body-secondary small text-center my-4" id="chat-empty">No messages yet. Say hello to your team.</p>
+        {% endfor %}
+      </div>
+      <div class="card-footer">
+        <form method="post" action="/challenges/teams/{{ team.id }}/chat" id="chat-form"
+              data-ws-path="/challenges/teams/{{ team.id }}/chat/ws" class="d-flex gap-2">
+          <label class="visually-hidden" for="chat-text">Message</label>
+          <input class="form-control" id="chat-text" name="text" maxlength="1000" autocomplete="off" required placeholder="Type a message…">
+          <button class="btn btn-eco" type="submit"><i class="bi bi-send"></i><span class="visually-hidden">Send</span></button>
+        </form>
+        <div class="small text-danger mt-1" id="chat-error" hidden></div>
+      </div>
+    </div>
+  </div>
+  <div class="col-12 col-lg-4">
+    <div class="card">
+      <div class="card-body">
+        <h2 class="h6">Members ({{ team.members|length }})</h2>
+        <ul class="list-unstyled small mb-0">
+          {% for m in team.members %}<li class="py-1">{{ m.resident.name }}{% if m.resident_id == current_user.id %} (you){% endif %}</li>{% endfor %}
+        </ul>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', path='js/chat.js') }}"></script>{% endblock %}

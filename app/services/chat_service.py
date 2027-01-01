@@ -84,8 +84,14 @@ class RoomHub:
     def others_online(self, room_id: int, user_id: int) -> bool:
         return any(uid != user_id for uid in self.rooms.get(room_id, {}).values())
 
-    async def broadcast(self, room_id: int, data: dict) -> None:
-        for websocket in list(self.rooms.get(room_id, {})):
+    def online(self, room_id: int) -> set[int]:
+        return set(self.rooms.get(room_id, {}).values())
+
+    async def broadcast(self, room_id: int, data: dict, only: set[int] | None = None) -> None:
+        """Send to everyone who has this chat open, or only to these user ids."""
+        for websocket, user_id in list(self.rooms.get(room_id, {}).items()):
+            if only is not None and user_id not in only:
+                continue
             try:
                 await websocket.send_json(data)
             except Exception:  # noqa: BLE001 - a closed connection must not stop the others

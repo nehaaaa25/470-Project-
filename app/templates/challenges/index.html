@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_header, status_badge %}
+{% block title %}Community Challenges{% endblock %}
+{% block content %}
+{% set is_admin = has_role(current_user, 'administrator') %}
+{% call page_header("Community Challenges", "trophy", "Take part with your neighbours. Teams are ranked on what they do, not on how much waste they have.") %}
+  {% if is_admin %}<a class="btn btn-eco btn-sm" href="/challenges/new"><i class="bi bi-plus-lg"></i> New challenge</a>{% endif %}
+{% endcall %}
+
+{% if not is_admin %}
+  <div class="card mb-4">
+    <div class="card-body d-flex flex-wrap align-items-center gap-3">
+      <i class="bi bi-people fs-3 text-eco"></i>
+      {% if member %}
+        <div class="me-auto">
+          <div class="small text-body-secondary">Your team</div>
+          <div class="fw-semibold">{{ member.team.name }}</div>
+        </div>
+        <a class="btn btn-eco-soft" href="/challenges/teams/my"><i class="bi bi-chat-dots"></i> Team chat
+          {% if unread %}<span class="badge text-bg-danger ms-1">{{ unread }}</span>{% endif %}</a>
+      {% else %}
+        <div class="me-auto">You need a team to take part in a challenge.</div>
+        <a class="btn btn-eco" href="/challenges/teams">Find or start a team</a>
+      {% endif %}
+    </div>
+  </div>
+{% endif %}
+
+<div class="row g-3">
+  {% for c in challenges %}
+    <div class="col-12 col-md-6">
+      <a class="card h-100 text-decoration-none feature-card" href="/challenges/{{ c.id }}">
+        <div class="card-body">
+          <div class="d-flex justify-content-between align-items-start gap-2">
+            <h2 class="h6 fw-semibold mb-1">{{ c.title }}</h2>{{ status_badge(c.state()) }}
+          </div>
+          <div class="small text-body-secondary mb-2">{{ c.start_date.strftime("%d %b") }} – {{ c.end_date.strftime("%d %b %Y") }}</div>
+          {% if c.description %}<p class="small mb-2">{{ c.description|truncate(140) }}</p>{% endif %}
+          <div class="small text-body-secondary">{{ c.activities|length }} activit{{ "y" if c.activities|length == 1 else "ies" }} · {{ c.participations|length }} team{{ "" if c.participations|length == 1 else "s" }}</div>
+        </div>
+      </a>
+    </div>
+  {% else %}
+    <div class="col-12"><p class="text-body-secondary">No challenges yet.</p></div>
+  {% endfor %}
+</div>
+{% endblock %}

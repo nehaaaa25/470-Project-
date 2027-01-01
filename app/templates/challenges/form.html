@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% from "_macros.html" import input, textarea, error_alert %}
+{% block title %}{{ "Edit challenge" if challenge else "New challenge" }}{% endblock %}
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-12 col-lg-8">
+    <div class="card shadow-sm">
+      <div class="card-body p-4">
+        <h1 class="h4 mb-3">{{ "Edit challenge" if challenge else "New challenge" }}</h1>
+        {{ error_alert(error) }}
+        <form method="post" novalidate>
+          <div class="row g-3">
+            <div class="col-12">{{ input("title", "Title", form, required=True, attrs='maxlength="120" placeholder="e.g. Plastic-Free Week"') }}</div>
+            <div class="col-12">{{ textarea("description", "Description", form, rows=3) }}</div>
+            <div class="col-sm-6">{{ input("start_date", "Start date", form, type="date", required=True) }}</div>
+            <div class="col-sm-6">{{ input("end_date", "End date", form, type="date", required=True) }}</div>
+            <div class="col-12">{{ textarea("activities", "Activities", form, rows=6, required=True,
+              help="One per line. Each member can tick each activity once, for example “Shop with a reusable bag”.") }}</div>
+          </div>
+          <div class="d-flex gap-2 mt-4">
+            <button class="btn btn-eco" type="submit">{{ "Save changes" if challenge else "Create challenge" }}</button>
+            <a class="btn btn-outline-secondary" href="/challenges{% if challenge %}/{{ challenge.id }}{% endif %}">Cancel</a>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
