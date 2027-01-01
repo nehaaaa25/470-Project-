@@ -244,7 +244,8 @@ def dispute_cancel(request: Request, db: DbSession, user: ResidentUser, dispute_
 
 @router.get("/audit-log")
 def audit_log_page(request: Request, db: DbSession, admin: AdminUser, action: str = ""):
-    allowed = {"dispute_resolved", "dispute_rejected", "manual_adjustment", "entry_issued", "entry_reversed"}
+    allowed = {"dispute_resolved", "dispute_rejected", "manual_adjustment", "entry_issued", "entry_reversed",
+               "handover_corrected"}
     action = action if action in allowed else ""
     logs = svc.list_audit_logs(db, action=action)
     return render(

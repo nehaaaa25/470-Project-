@@ -71,6 +71,11 @@ FEATURES = [
         "blurb": "View pending and officially issued eco-points, dispute incorrect entries and track audit records.",
     },
     {
+        "no": 16, "title": "Reward Shop & Points Redemption", "short": "Reward Shop", "owner": "Rifa",
+        "url": "/rewards", "icon": "bag-heart", "roles": ("resident", "sponsor", "administrator"),
+        "blurb": "Redeem eco-points for sponsor rewards with a one-time collection code, verified at handover.",
+    },
+    {
         "no": 11, "title": "Weighed Waste Handover & Quality Inspection", "short": "Handovers", "owner": "Nowrin",
         "url": "/handovers", "icon": "clipboard-check", "roles": ("resident", "collector", "manager", "administrator"),
         "blurb": "Check the weights and sorting quality recorded at pickup, then confirm or dispute them.",

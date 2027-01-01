@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_header, status_badge, error_alert %}
+{% block title %}Reward Redemptions{% endblock %}
+{% block content %}
+{% set is_sponsor = has_role(current_user, 'sponsor') %}
+{% call page_header("Reward Redemptions", "ticket-perforated",
+                    "Check the resident's code before you hand over a reward." if is_sponsor else "Every reward that residents redeemed with eco-points.") %}
+  {% if is_sponsor %}<a class="btn btn-eco btn-sm" href="/rewards/new"><i class="bi bi-plus-lg"></i> Add reward</a>{% endif %}
+{% endcall %}
+
+{% if is_sponsor %}
+  <div class="card mb-4">
+    <div class="card-body">
+      {{ error_alert(error) }}
+      {% if match %}
+        <div class="d-flex flex-wrap align-items-center gap-3">
+          <i class="bi bi-check-circle-fill fs-2 text-success"></i>
+          <div class="me-auto">
+            <div class="fw-semibold">Valid code: {{ match.reward.name }}</div>
+            <div class="small text-body-secondary">For {{ match.resident.name }}, redeemed on {{ match.redeemed_at.strftime("%d %b %Y") }}</div>
+          </div>
+          <form method="post" action="/rewards/collect" class="d-flex gap-2">
+            <input type="hidden" name="code" value="{{ match.collection_code }}">
+            <button class="btn btn-eco" type="submit">Mark as handed over</button>
+            <a class="btn btn-outline-secondary" href="/rewards">Cancel</a>
+          </form>
+        </div>
+      {% else %}
+        <form method="post" action="/rewards/verify" class="row g-2 align-items-end">
+          <div class="col-12 col-sm-7 col-lg-5">
+            <label class="form-label" for="code">Collection code</label>
+            <input class="form-control font-monospace text-uppercase" id="code" name="code" value="{{ code }}" required
+                   maxlength="30" autocomplete="off" placeholder="ABCDE-FGHJK">
+          </div>
+          <div class="col-12 col-sm-auto d-grid"><button class="btn btn-eco" type="submit">Check code</button></div>
+        </form>
+      {% endif %}
+    </div>
+  </div>
+{% endif %}
+
+<ul class="nav nav-pills small mb-3">
+  <li class="nav-item"><a class="nav-link {% if not status %}active{% endif %}" href="/rewards">All</a></li>
+  {% for s in statuses %}
+    <li class="nav-item"><a class="nav-link {% if status == s %}active{% endif %}" href="/rewards?status={{ s.value }}">{{ s.value|capitalize }} ({{ counts[s.value] }})</a></li>
+  {% endfor %}
+</ul>
+
+<div class="table-responsive">
+  <table class="table align-middle">
+    <thead><tr><th>#</th><th>Reward</th>{% if not is_sponsor %}<th>Sponsor</th>{% endif %}<th>Resident</th><th>Redeemed</th>
+      <th class="text-end">Points</th><th>Status</th><th>Collected</th></tr></thead>
+    <tbody>
+      {% for r in redemptions %}
+        <tr>
+          <td class="small">{{ r.id }}</td>
+          <td>{{ r.reward.name }}</td>
+          {% if not is_sponsor %}<td>{{ r.reward.sponsor.organization_name }}</td>{% endif %}
+          <td>{% if is_sponsor %}{{ r.resident.name }}{% else %}<a href="/wallet/residents/{{ r.resident_id }}">{{ r.resident.name }}</a>{% endif %}</td>
+          <td class="text-nowrap">{{ r.redeemed_at.strftime("%d %b %Y") }}</td>
+          <td class="text-end">{{ r.points_spent }}</td>
+          <td>{{ status_badge(r.status) }}</td>
+          <td class="text-nowrap">{{ r.collected_at.strftime("%d %b %Y, %H:%M") if r.collected_at else "—" }}</td>
+        </tr>
+      {% else %}
+        <tr><td colspan="8" class="text-body-secondary">No redemptions{% if status %} with this status{% endif %} yet.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% if not is_sponsor %}
+  <p class="small text-body-secondary">To undo a redemption that was not collected yet, open the resident's wallet and reverse its points entry.</p>
+{% endif %}
+{% endblock %}

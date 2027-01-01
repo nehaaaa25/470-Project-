@@ -8,7 +8,8 @@ Rules:
 - A dispute is answered by the collector of that handover, by whoever recorded it, or by a manager or administrator.
   They always explain their answer, and can correct weights and quality, remove a material or add one.
   The handover then goes back to the resident, who can confirm it or dispute it again.
-- Corrected materials get new points and a new accepted weight; the others keep theirs.
+- Corrected materials get new points and a new accepted weight; the others keep theirs. The resident's wallet (#19)
+  follows the new points.
 - A material that was sent to a centre in a batch (#12) cannot be removed any more, only corrected.
 - Every answer is kept in the handover's log, with old and new values for a correction.
 - Residents see their own handovers, collectors the ones they collected or recorded, managers and administrators all.
@@ -29,6 +30,7 @@ from app.models import (
     User,
 )
 from app.models.handover import HandoverAction
+from app.services import points_service
 from app.services import validation as v
 from app.services.validation import ServiceError
 
@@ -87,9 +89,7 @@ def get_handover(db: Session, record_id: int) -> CollectionRecord | None:
 
 
 def _lock(db: Session, record: CollectionRecord) -> None:
-    db.commit()  # end the old MySQL snapshot, so the checks see what was saved while we waited
-    table = CollectionRecord.__table__
-    db.execute(select(table.c.id).where(table.c.id == record.id).with_for_update())
+    points_service.lock(db, record.resident_id, record_id=record.id)  # a correction can change the wallet too
     if db.scalar(_handover(record.id).execution_options(populate_existing=True)) is None:
         raise ServiceError("This handover no longer exists.")
 
@@ -161,7 +161,8 @@ def _describe(weight: float, quality: str, note: str | None) -> str:
     return f"{weight:.2f} kg, {QualityStatus(quality).label.lower()}" + (f" ({note})" if note else "")
 
 
-def _apply_corrections(db: Session, record: CollectionRecord, items: dict[int, dict], added: dict) -> list[str]:
+def _apply_corrections(db: Session, record: CollectionRecord, actor: User, items: dict[int, dict],
+                       added: dict) -> list[str]:
     """Returns one line for each change; an empty list means the record stays as it was."""
     changes = []
     points_before = record.earned_points
@@ -196,6 +197,9 @@ def _apply_corrections(db: Session, record: CollectionRecord, items: dict[int, d
         record.refresh_acceptance_status()
         if record.earned_points != points_before:
             changes.append(f"Points: {points_before} → {record.earned_points}")
+            remark = points_service.correct_handover(db, record, actor, points_before=points_before)
+            if remark:
+                changes.append(remark)
     return changes
 
 
@@ -210,7 +214,7 @@ def answer_dispute(db: Session, record: CollectionRecord, actor: User, *, note: 
         if not record.is_disputed:
             raise ServiceError("This handover has no open dispute.")
         with db.no_autoflush:
-            changes = _apply_corrections(db, record, items or {}, added or {})
+            changes = _apply_corrections(db, record, actor, items or {}, added or {})
     except ServiceError:
         db.rollback()
         raise

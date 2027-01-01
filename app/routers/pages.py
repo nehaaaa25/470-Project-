@@ -22,6 +22,7 @@ from app.models import (
     SubscriptionStatus,
     Collector,
     HandoverStatus,
+    RedemptionStatus,
     MaterialCategory,
     Reward,
     Role,
@@ -31,7 +32,7 @@ from app.models import (
 )
 from app.services import (
     analytics_service, batch_service, chat_service, dropoff_service, handover_service, history_service, pickup_service,
-    plan_service, points_service, round_service, special_item_service,
+    plan_service, points_service, redemption_service, round_service, special_item_service,
 )
 from app.services.auth_service import FIELD_LABELS, PROFILE_FIELDS
 from app.templating import render
@@ -101,6 +102,8 @@ def _stats(db, user) -> list[dict]:
              "value": sum(dropoff_service.is_upcoming(a) for a in dropoff_service.my_appointments(db, user)),
              "url": "/dropoffs/my"},
             {"label": "Eco-points (issued)", "value": wallet.issued_balance, "url": "/wallet"},
+            {"label": "Rewards to collect",
+             "value": redemption_service.count_by_status(db, user)[RedemptionStatus.READY], "url": "/rewards/my"},
             {"label": "Handovers to review",
              "value": handover_service.count_by_status(db, user)[HandoverStatus.AWAITING_REVIEW],
              "url": "/handovers?status=awaiting_review"},
@@ -139,6 +142,9 @@ def _stats(db, user) -> list[dict]:
              "value": db.scalar(select(func.coalesce(func.sum(Reward.stock_quantity), 0))
                                 .where(Reward.sponsor_id == user.id)),
              "url": f"/sponsors/{user.id}"},
+            {"label": "Rewards to hand over",
+             "value": redemption_service.count_by_status(db, user)[RedemptionStatus.READY],
+             "url": "/rewards?status=ready"},
         ]
     if role == Role.CENTRE_STAFF:
         centres = dropoff_service.managed_centres(db, user)

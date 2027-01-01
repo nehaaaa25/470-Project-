@@ -25,6 +25,7 @@ from app.models.centre import CollectionCentre
 from app.models.material import MaterialCategory
 from app.models.plan import PickupBooking
 from app.models.user import Collector, Resident, User
+from app.models.wallet import PointsEntry
 from app.models.zone import ServiceZone
 
 
@@ -140,6 +141,8 @@ class CollectionRecord(Base):
     items: Mapped[list["CollectionRecordItem"]] = relationship(
         back_populates="record", cascade="all, delete-orphan", order_by="CollectionRecordItem.id"
     )
+    # What this handover brought into the resident's wallet (#19): the points, and adjustments after a correction.
+    points_entries: Mapped[list[PointsEntry]] = relationship(back_populates="record", order_by="PointsEntry.id")
 
     @property
     def total_weight_kg(self) -> float:
@@ -246,6 +249,9 @@ class CollectionRecord(Base):
 
     def __repr__(self) -> str:
         return f"<CollectionRecord id={self.id} resident_id={self.resident_id} kg={self.total_weight_kg}>"
+
+
+PointsEntry.record = relationship(CollectionRecord, back_populates="points_entries")
 
 
 class CollectionRecordItem(Base):

@@ -139,6 +139,12 @@ SLOT_DAYS = 7
 # #7 drop-off time slots opened at every centre for the same days: start, end, capacity
 DROPOFF_WINDOWS = [(time(10), time(12), 8), (time(13), time(15), 5)]
 
+# #20, #16 rewards of the demo sponsor: name, description, points cost, stock
+DEMO_REWARDS = [
+    ("Reusable jute shopping bag", "Handmade jute bag from a local cooperative.", 150, 50),
+    ("Bamboo toothbrush", "Collect it at the customer desk, every day from 10:00 to 20:00.", 60, 30),
+]
+
 # #2 marketplace sample listings by the demo shop: title, material, kg, asking price per kg, description
 LISTINGS = [
     ("40 kg of flattened cardboard boxes", "Paper & Cardboard", 40, "12.00",
@@ -237,13 +243,13 @@ def seed_demo_users(db: Session) -> None:
         centre_staff.centre = _by_name(db, CollectionCentre, "Mohakhali Recycling Hub")
 
     sponsor = db.scalar(select(Sponsor).where(Sponsor.email == "sponsor@ecowaste.test"))
-    if sponsor and not sponsor.rewards:
-        reward = Reward(name="Reusable jute shopping bag", description="Handmade jute bag from a local cooperative.",
-                        points_cost=150, stock_quantity=50)
-        reward.commitments = [RewardCommitment(quantity=50, valid_from=date.today(),
-                                               valid_until=date.today() + timedelta(days=90),
-                                               note="Quarterly sponsorship")]
-        sponsor.rewards.append(reward)
+    for name, description, cost, stock in DEMO_REWARDS:
+        if sponsor and name not in {r.name for r in sponsor.rewards}:
+            reward = Reward(name=name, description=description, points_cost=cost, stock_quantity=stock)
+            reward.commitments = [RewardCommitment(quantity=stock, valid_from=date.today(),
+                                                   valid_until=date.today() + timedelta(days=90),
+                                                   note="Quarterly sponsorship")]
+            sponsor.rewards.append(reward)
 
     # The demo shop has bulk recyclables for sale, so the demo recycler has something to buy.
     shop = db.scalar(select(Resident).where(Resident.email == "shop@ecowaste.test"))

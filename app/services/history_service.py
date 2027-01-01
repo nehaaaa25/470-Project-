@@ -13,6 +13,7 @@ Rules:
   open collection round as collected (#8). A booking is weighed once.
 - Every recorded collection is a handover that waits for the resident's review (#11, handover_service.py).
   Points of a disputed handover cannot be issued until the dispute is answered.
+- The earned points go into the resident's eco-points wallet (#19), pending or issued like the handover.
 """
 from datetime import date, datetime
 
@@ -36,7 +37,7 @@ from app.models import (
     ServiceZone,
     User,
 )
-from app.services import round_service
+from app.services import points_service, round_service
 from app.services import validation as v
 from app.services.validation import ServiceError
 
@@ -258,6 +259,7 @@ def record_collection(
     if not items_data:
         raise ServiceError("Please record at least one weighed material item.")
 
+    points_service.get_or_create_wallet(db, resident)
     record = CollectionRecord(
         resident_id=resident.id,
         booking=booking,
@@ -315,6 +317,8 @@ def record_collection(
         booking.status = BookingStatus.COMPLETED.value
 
     db.add(record)
+    db.flush()
+    points_service.credit_handover(points_service.get_or_create_wallet(db, resident), record)
     db.commit()
     return record
 
@@ -322,9 +326,13 @@ def record_collection(
 def issue_record_points(db: Session, record: CollectionRecord, actor: User) -> None:
     if not is_issuer(actor):
         raise PermissionError("Only managers and administrators can issue pending points.")
+    points_service.get_or_create_wallet(db, record.resident)
+    points_service.lock(db, record.resident_id, record_id=record.id)
+    db.expire_all()  # the checks see what was saved while we waited
     if record.is_points_issued:
         raise ServiceError("Points for this collection are already officially issued.")
     if record.is_disputed:
         raise ServiceError("The resident disputes this handover. Answer the dispute before issuing its points.")
     record.issue_points()
+    points_service.issue_handover(db, record, actor)
     db.commit()

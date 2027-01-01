@@ -24,7 +24,8 @@
       {% elif has_role(current_user, 'recycler') %}
         <a class="btn btn-eco" href="/marketplace"><i class="bi bi-shop"></i> Browse marketplace</a>
       {% elif has_role(current_user, 'sponsor') %}
-        <a class="btn btn-eco" href="/sponsors"><i class="bi bi-gift"></i> My commitments</a>
+        <a class="btn btn-eco" href="/rewards"><i class="bi bi-ticket-perforated"></i> Check a reward code</a>
+        <a class="btn btn-eco-soft" href="/sponsors"><i class="bi bi-gift"></i> My commitments</a>
       {% endif %}
     </div>
   </div>
