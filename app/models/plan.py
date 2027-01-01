@@ -12,7 +12,7 @@ Subscription status flow:
     pending / active / paused  --resident cancels-->  cancelled
 
 PickupBooking is shared with #6 Waste Pickup Booking (Esha). This feature only needs the date,
-type and status of a pickup; #6 will add time slots, capacity and rescheduling on top.
+type and status of a pickup; #6 adds time slots, capacity and rescheduling on top (see pickup.py).
 """
 from datetime import date, datetime, timedelta
 from decimal import Decimal
@@ -55,10 +55,12 @@ class PickupType(StrEnum):
     REGULAR = "regular"  # part of a subscription
     EXTRA = "extra"  # one more normal pickup, paid on its own
     SPECIAL = "special"  # a large one-off load (moving house, event), paid on its own
+    SLOT = "slot"  # sorted waste in a booked time slot (#6), free of charge
 
     @property
     def label(self) -> str:
-        return {"regular": "Plan pickup", "extra": "Extra pickup", "special": "Special pickup"}[self.value]
+        return {"regular": "Plan pickup", "extra": "Extra pickup", "special": "Special pickup",
+                "slot": "Sorted waste pickup"}[self.value]
 
 
 class BookingStatus(StrEnum):
@@ -183,6 +185,7 @@ class PickupBooking(Base):
     subscription_id: Mapped[int | None] = mapped_column(
         ForeignKey("subscriptions.id", ondelete="SET NULL"), index=True
     )
+    slot_id: Mapped[int | None] = mapped_column(ForeignKey("pickup_slots.id", ondelete="SET NULL"), index=True)  # #6
     pickup_type: Mapped[str] = mapped_column(String(20), default=PickupType.REGULAR.value)
     scheduled_date: Mapped[date] = mapped_column(Date, index=True)
     address: Mapped[str] = mapped_column(String(255))
@@ -192,6 +195,7 @@ class PickupBooking(Base):
 
     resident: Mapped[Resident] = relationship()
     subscription: Mapped[Subscription | None] = relationship(back_populates="bookings")
+    slot: Mapped["PickupSlot | None"] = relationship(back_populates="bookings")  # noqa: F821 (pickup.py)
     payments: Mapped[list["PickupPayment"]] = relationship(  # noqa: F821 (payment.py)
         back_populates="booking", order_by="PickupPayment.id"
     )
@@ -201,9 +205,19 @@ class PickupBooking(Base):
         return PickupType(self.pickup_type).label
 
     @property
+    def time_label(self) -> str | None:
+        """The booked time window, or None for pickups that only have a date."""
+        return self.slot.time_label if self.slot else None
+
+    @property
     def paid_payment(self):
         """The one successful payment (PickupBooking 1 -- 0..1 PickupPayment). Failed attempts are kept as history."""
         return next((p for p in self.payments if p.is_paid), None)
 
     def cancel(self) -> None:
         self.status = BookingStatus.CANCELLED.value
+
+    def reschedule(self, slot: "PickupSlot") -> None:  # noqa: F821 (pickup.py)
+        """Move to another time slot. pickup_service checks the rules first."""
+        self.slot = slot
+        self.scheduled_date = slot.slot_date

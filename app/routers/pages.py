@@ -24,7 +24,9 @@ from app.models import (
     SpecialItemRequest,
     Sponsor,
 )
-from app.services import analytics_service, chat_service, history_service, plan_service, points_service, special_item_service
+from app.services import (
+    analytics_service, chat_service, history_service, pickup_service, plan_service, points_service, special_item_service,
+)
 from app.services.auth_service import FIELD_LABELS, PROFILE_FIELDS
 from app.templating import render
 
@@ -81,6 +83,8 @@ def _stats(db, user) -> list[dict]:
         return [
             {"label": "Pickup plan", "value": subscription.status.capitalize() if subscription else "Not yet",
              "url": "/plans"},
+            {"label": "Booked pickup slots", "value": len(pickup_service.upcoming_bookings(db, user)),
+             "url": "/pickups/my"},
             {"label": "Eco-points (issued)", "value": wallet.issued_balance, "url": "/wallet"},
             {"label": "Total recycled", "value": f"{history.total_collected_kg:g} kg", "url": "/history"},
             {"label": "Pending requests", "value": counts["pending"], "url": "/special-items?status=pending"},

@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_header, input, error_alert %}
+{% block title %}{{ "Move pickup" if booking else "Book a Pickup" }}{% endblock %}
+{% block content %}
+{% if booking %}
+  {% call page_header("Move your pickup", "truck", "Now booked: " ~ booking.scheduled_date.strftime("%a %d %b %Y") ~ ", " ~ booking.time_label ~ " (" ~ booking.slot.zone.name ~ ")") %}
+    <a class="btn btn-outline-secondary btn-sm" href="/pickups/my">Keep current time</a>
+  {% endcall %}
+{% else %}
+  {% call page_header("Book a Pickup", "truck", "Choose a collection time for your sorted waste. Free of charge.") %}
+    <a class="btn btn-outline-secondary btn-sm" href="/pickups/my"><i class="bi bi-list-check"></i> My bookings</a>
+  {% endcall %}
+{% endif %}
+{{ error_alert(error) }}
+
+{% set base_url = "/pickups/bookings/" ~ booking.id ~ "/reschedule" if booking else "/pickups" %}
+{% if zones %}
+  <ul class="nav nav-pills mb-3 small" aria-label="Service zone">
+    {% for z in zones %}
+      <li class="nav-item"><a class="nav-link {% if z.id == zone.id %}active{% endif %}" href="{{ base_url }}?zone={{ z.id }}">{{ z.name }}</a></li>
+    {% endfor %}
+  </ul>
+  {% if zone.area_description %}<p class="small text-body-secondary"><i class="bi bi-geo-alt"></i> {{ zone.name }} covers {{ zone.area_description }}.</p>{% endif %}
+{% endif %}
+
+{% if days %}
+<form method="post" action="{{ base_url if booking else '/pickups/book?zone=' ~ zone.id }}">
+  <div class="card mb-4">
+    <div class="card-body">
+      {% for day, slots in days %}
+        <fieldset class="{% if not loop.last %}border-bottom pb-3 mb-3{% endif %}">
+          <legend class="h6">{{ day.strftime("%A %d %B") }}</legend>
+          <div class="d-flex flex-wrap gap-2">
+            {% for s in slots %}
+              {% set current = booking and booking.slot_id == s.id %}
+              {% set full = s.available_spots == 0 %}
+              <input class="btn-check" type="radio" name="slot_id" id="slot-{{ s.id }}" value="{{ s.id }}" required autocomplete="off"
+                     {% if full or current %}disabled{% elif form.slot_id|string == s.id|string %}checked{% endif %}>
+              <label class="btn btn-outline-success text-start" for="slot-{{ s.id }}">
+                <span class="d-block fw-semibold">{{ s.time_label }}</span>
+                <span class="d-block small">{% if current %}Your current time{% elif full %}Full{% else %}{{ s.available_spots }} of {{ s.capacity }} places free{% endif %}</span>
+              </label>
+            {% endfor %}
+          </div>
+        </fieldset>
+      {% endfor %}
+    </div>
+  </div>
+
+  {% if booking %}
+    <button class="btn btn-eco" type="submit" {% if not can_book %}disabled{% endif %}>Move pickup to this time</button>
+  {% else %}
+    <div class="card">
+      <div class="card-body">
+        <div class="row g-3">
+          <div class="col-12 col-md-6">{{ input("address", "Pickup address", form, required=True, attrs='maxlength="255"') }}</div>
+          <div class="col-12 col-md-6">{{ input("notes", "Notes", form, attrs='maxlength="255" placeholder="e.g. 2 bags of paper, 1 bag of bottles"') }}</div>
+        </div>
+        <p class="small text-body-secondary mt-3">Sort your waste first: see the <a href="/materials">sorting guide</a>. Each time has a cut-off, after which the booking can no longer be moved or cancelled.</p>
+        <button class="btn btn-eco" type="submit" {% if not can_book %}disabled{% endif %}>Book this pickup</button>
+      </div>
+    </div>
+  {% endif %}
+</form>
+{% else %}
+  <div class="alert alert-info"><i class="bi bi-info-circle"></i>
+    {% if zones %}No collection times are open in {{ zone.name }} for the next {{ book_ahead_days }} days. Please check again later.
+    {% else %}There are no active service zones yet.{% endif %}
+  </div>
+{% endif %}
+{% endblock %}
