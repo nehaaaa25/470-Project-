@@ -76,6 +76,8 @@ class CentreStaff(User):
     __tablename__ = "centre_staff"
     id: Mapped[int] = _user_fk()
     designation: Mapped[str | None] = mapped_column(String(60))
+    # The centre they work at (#7). The `centre` relationship is added in centre.py.
+    centre_id: Mapped[int | None] = mapped_column(ForeignKey("collection_centres.id", ondelete="SET NULL"), index=True)
     __mapper_args__ = {"polymorphic_identity": Role.CENTRE_STAFF.value}
 
 

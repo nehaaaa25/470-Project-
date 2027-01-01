@@ -116,6 +116,10 @@ def centre_edit(
 def centre_delete(request: Request, db: DbSession, admin: AdminUser, centre_id: int):
     centre = found(svc.get_centre(db, centre_id), "Centre")
     name = centre.name
-    svc.delete_centre(db, centre)
+    try:
+        svc.delete_centre(db, centre)
+    except ServiceError as e:
+        flash(request, str(e), "danger")
+        return _go(f"/centres/{centre_id}")
     flash(request, f"Centre '{name}' deleted.", "info")
     return _go("/centres")

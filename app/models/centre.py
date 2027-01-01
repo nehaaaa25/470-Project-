@@ -2,12 +2,14 @@
 
 Class diagram:
     CollectionCentre * ---- * MaterialCategory   ("accepts", link table: centre_materials)
+    CollectionCentre 1 ---- * CentreStaff        ("works at", used by #7 drop-off check-in)
 """
 from sqlalchemy import Boolean, Column, Double, ForeignKey, String, Table
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
 from app.models.material import MaterialCategory
+from app.models.user import CentreStaff
 
 centre_materials = Table(
     "centre_materials",
@@ -39,3 +41,7 @@ class CollectionCentre(Base):
 
     def __repr__(self) -> str:
         return f"<CollectionCentre {self.name!r}>"
+
+
+# Added here so user.py does not import feature models.
+CentreStaff.centre = relationship(CollectionCentre)

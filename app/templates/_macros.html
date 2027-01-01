@@ -87,6 +87,7 @@
                     "accepted": "success", "withdrawn": "secondary",
                     "weight_recorded": "info", "weight_confirmed": "primary",
                     "slot_offered": "info", "resolved": "success",
+                    "booked": "info", "checked_in": "success", "not_attended": "warning",
                     "properly_sorted": "success", "partially_contaminated": "warning", "contaminated": "danger",
                     "issued": "success", "reversed": "secondary", "partially_accepted": "info"} %}
   <span class="badge text-bg-{{ colours.get(status, 'secondary') }}">{{ status|replace('_', ' ')|capitalize }}</span>

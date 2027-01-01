@@ -19,11 +19,13 @@ from app.models import (
     AuditLog,
     BinType,
     BookingStatus,
+    CentreStaff,
     CollectionCentre,
     CollectionRecord,
     ComplaintStatus,
     Collector,
     DisputeStatus,
+    DropOffSlot,
     EcoPointsWallet,
     MarketplaceListing,
     MaterialCategory,
@@ -58,6 +60,7 @@ DEMO_USERS = [
     (Role.RESIDENT, "Demo Resident", "resident@ecowaste.test", {"address": "House 12, Road 5, Mohakhali, Dhaka"}),
     (Role.COLLECTOR, "Rahim Uddin", "collector@ecowaste.test", {"vehicle_no": "DHA-KA-11-2233"}),
     (Role.COLLECTOR, "Karim Mia", "collector2@ecowaste.test", {"vehicle_no": "DHA-KA-14-7788"}),
+    (Role.CENTRE_STAFF, "Salma Akter", "centre@ecowaste.test", {"designation": "Front desk"}),
     (Role.SPONSOR, "Nadia Rahman", "sponsor@ecowaste.test", {"organization_name": "GreenLeaf Superstore",
                                                               "contact_person": "Nadia Rahman"}),
     (Role.RECYCLER, "Sohel Rana", "recycler@ecowaste.test", {"company_name": "Dhaka Paper & Plastic Recyclers",
@@ -130,6 +133,9 @@ PLANS = [
 SLOT_WINDOWS = [(time(8), time(11), 10), (time(14), time(17), 6)]
 SLOT_DAYS = 7
 
+# #7 drop-off time slots opened at every centre for the same days: start, end, capacity
+DROPOFF_WINDOWS = [(time(10), time(12), 8), (time(13), time(15), 5)]
+
 # #2 marketplace sample listings by the demo shop: title, material, kg, asking price per kg, description
 LISTINGS = [
     ("40 kg of flattened cardboard boxes", "Paper & Cardboard", 40, "12.00",
@@ -197,6 +203,15 @@ def seed_reference_data(db: Session) -> None:
                 for start, end, capacity in SLOT_WINDOWS:
                     db.add(PickupSlot(zone_id=zone.id, slot_date=day, start_time=start, end_time=end, capacity=capacity,
                                       cutoff_at=datetime.combine(day, start) - timedelta(hours=12)))
+
+    for centre_row in CENTRES:
+        centre = _by_name(db, CollectionCentre, centre_row[0])
+        if db.scalar(select(DropOffSlot).where(DropOffSlot.centre_id == centre.id, DropOffSlot.slot_date > date.today())
+                     .limit(1)) is None:
+            for offset in range(1, SLOT_DAYS + 1):
+                for start, end, capacity in DROPOFF_WINDOWS:
+                    db.add(DropOffSlot(centre_id=centre.id, slot_date=date.today() + timedelta(days=offset),
+                                       start_time=start, end_time=end, capacity=capacity))
     db.commit()
 
 
@@ -213,6 +228,10 @@ def seed_demo_users(db: Session) -> None:
         collector = db.scalar(select(Collector).where(Collector.email == email))
         if collector and not collector.zones:
             collector.zones = [zones[n] for n in zone_names if n in zones]
+
+    centre_staff = db.scalar(select(CentreStaff).where(CentreStaff.email == "centre@ecowaste.test"))
+    if centre_staff and centre_staff.centre_id is None:
+        centre_staff.centre = _by_name(db, CollectionCentre, "Mohakhali Recycling Hub")
 
     sponsor = db.scalar(select(Sponsor).where(Sponsor.email == "sponsor@ecowaste.test"))
     if sponsor and not sponsor.rewards:
@@ -367,7 +386,7 @@ def seed_demo_users(db: Session) -> None:
 def main() -> int:
     with SessionLocal() as db:
         seed_reference_data(db)
-        print("Sample bins, materials, zones, pickup slots, centres and specialist services are in place.")
+        print("Sample bins, materials, zones, pickup and drop-off slots, centres and specialist services are in place.")
         if "--demo-users" in sys.argv:
             seed_demo_users(db)
             print(f"Demo accounts ready. Password for all of them: {DEMO_PASSWORD}")
