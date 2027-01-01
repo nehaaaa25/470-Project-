@@ -24,7 +24,13 @@
               {{ input("collected_date", "Collection date", form, type="date", required=True) }}
             </div>
             <div class="col-12 col-md-3">
-              {{ select("points_status", "Points status", form, points_statuses, required=True) }}
+              {% if is_collector %}
+                <div class="form-label">Points status</div>
+                <div class="form-control-plaintext py-1">Pending</div>
+                <div class="form-text mt-0">A manager issues the points.</div>
+              {% else %}
+                {{ select("points_status", "Points status", form, points_statuses, required=True) }}
+              {% endif %}
             </div>
             <div class="col-12 col-md-6">
               {{ select("booking_id", "Linked pickup booking", form, bookings, required=False, blank="— None / unscheduled —") }}

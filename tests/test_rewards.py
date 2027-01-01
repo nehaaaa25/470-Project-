@@ -224,6 +224,23 @@ def test_handover_points_become_spendable_when_issued(client, db, make_user, wei
     assert db.scalar(select(AuditLog.action)) == "entry_issued"
 
 
+def test_collector_cannot_issue_points(client, db, make_user, weigh):
+    resident, collector = make_user(Role.RESIDENT), make_user(Role.COLLECTOR)
+    material = db.scalar(select(MaterialCategory))
+    login(client, collector.email)
+    assert 'name="points_status"' not in client.get("/history/record").text
+    client.post("/history/record", data={
+        "resident_id": resident.id, "collected_date": str(TODAY), "points_status": "issued",  # a forged form
+        "material_id": material.id, "weight_kg": "5", "item_quality": "properly_sorted"})
+    record = db.scalar(select(CollectionRecord))
+    assert not record.is_points_issued and _balance(db, resident) == 0
+    assert client.post(f"/history/records/{record.id}/issue-points").status_code == 403
+    login(client, weigh.manager.email)
+    assert 'name="points_status"' in client.get("/history/record").text
+    client.post(f"/history/records/{record.id}/issue-points")
+    assert _balance(db, resident) == 50
+
+
 def test_issuing_in_the_wallet_also_issues_the_handover(db, make_user, weigh):
     resident, admin = make_user(Role.RESIDENT), make_user(Role.ADMINISTRATOR)
     record = weigh(resident, 5)
