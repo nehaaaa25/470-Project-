@@ -13,6 +13,7 @@ Rules:
   open collection round as collected (#8). A booking is weighed once.
 - Every recorded collection is a handover that waits for the resident's review (#11, handover_service.py).
   Points of a disputed handover cannot be issued until the dispute is answered.
+- Only managers and administrators can issue points. What a collector records stays pending until one of them does.
 - The earned points go into the resident's eco-points wallet (#19), pending or issued like the handover.
 """
 from datetime import date, datetime
@@ -253,6 +254,8 @@ def record_collection(
         )
     else:
         a_status = AcceptanceStatus.PENDING if p_status == PointsIssueStatus.PENDING else AcceptanceStatus.ACCEPTED
+    if not is_issuer(actor):
+        p_status = PointsIssueStatus.PENDING  # only the points wait for a manager; the accepted weight does not change
 
     clean_note = v.text(quality_note, "Inspection note", required=False, max_len=2000)
 
