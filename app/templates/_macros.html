@@ -90,7 +90,8 @@
                     "booked": "info", "checked_in": "success", "not_attended": "warning",
                     "collected": "success", "delayed": "warning", "missed": "danger", "refused": "danger",
                     "properly_sorted": "success", "partially_contaminated": "warning", "contaminated": "danger",
-                    "issued": "success", "reversed": "secondary", "partially_accepted": "info"} %}
+                    "issued": "success", "reversed": "secondary", "partially_accepted": "info",
+                    "awaiting_review": "warning", "confirmed": "success", "disputed": "danger"} %}
   <span class="badge text-bg-{{ colours.get(status, 'secondary') }}">{{ status|replace('_', ' ')|capitalize }}</span>
 {%- endmacro %}
 

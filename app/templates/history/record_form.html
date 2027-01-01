@@ -12,7 +12,7 @@
     <div class="card shadow-sm">
       <div class="card-body p-4">
         <h1 class="h4 mb-1">Record household waste collection</h1>
-        <p class="text-body-secondary small">Log weighed materials, quality inspection results, and eco-points for a household pickup. Properly sorted recyclable materials earn full points; contaminated or non-recyclable items earn 0 points.</p>
+        <p class="text-body-secondary small">Log weighed materials, quality inspection results, and eco-points for a household pickup. Properly sorted recyclable materials earn full points; contaminated or non-recyclable items earn 0 points. The resident is then asked to confirm or dispute the record.</p>
         {{ error_alert(error) }}
 
         <form method="post" action="/history/record" novalidate>
@@ -84,6 +84,7 @@
               </tbody>
             </table>
           </div>
+          <button class="btn btn-sm btn-outline-secondary mb-3" type="button" id="add-material-row"><i class="bi bi-plus-lg"></i> Add another material</button>
 
           <div class="mb-3">
             {{ textarea("quality_note", "Overall inspection note", form, rows=2, required=False,
@@ -99,4 +100,21 @@
     </div>
   </div>
 </div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  // Copies the last row as an empty one, for pickups with more materials than the form starts with.
+  document.getElementById("add-material-row").addEventListener("click", () => {
+    const body = document.querySelector("form[action='/history/record'] tbody");
+    const row = body.lastElementChild.cloneNode(true);
+    const number = body.children.length + 1;
+    row.querySelectorAll("select, input").forEach((field) => {
+      if (field.tagName === "SELECT") field.selectedIndex = 0; else field.value = "";
+      field.setAttribute("aria-label", field.getAttribute("aria-label").replace(/\d+$/, number));
+    });
+    body.append(row);
+    row.querySelector("select").focus();
+  });
+</script>
 {% endblock %}

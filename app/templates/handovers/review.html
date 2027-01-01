@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_header, status_badge, textarea, error_alert %}
+{% block title %}Handover #{{ record.id }}{% endblock %}
+
+{% macro quality_options(chosen) -%}
+  {% for q in qualities %}<option value="{{ q.value }}" {% if chosen == q.value %}selected{% endif %}>{{ q.label }}</option>{% endfor %}
+{%- endmacro %}
+
+{% block content %}
+<nav aria-label="breadcrumb"><ol class="breadcrumb small">
+  <li class="breadcrumb-item"><a href="/handovers">Handovers</a></li>
+  <li class="breadcrumb-item active" aria-current="page">Handover #{{ record.id }}</li>
+</ol></nav>
+{% call page_header("Waste Handover #" ~ record.id, "clipboard-check", record.collected_at.strftime("%a %d %b %Y, %H:%M") ~ " · " ~ record.resident.name) %}
+  {{ status_badge(record.handover_status) }}
+  <a class="btn btn-sm btn-outline-secondary" href="/history/records/{{ record.id }}">Full record</a>
+{% endcall %}
+{{ error_alert(error) }}
+
+<div class="row g-4">
+  <div class="col-12 col-lg-7">
+    <div class="card mb-4">
+      <div class="card-body">
+        <h2 class="h6 mb-3">Recorded weights and quality</h2>
+        <div class="table-responsive">
+          <table class="table align-middle mb-0">
+            <thead><tr><th>Material</th><th class="text-end">Weight</th><th>Quality</th><th class="text-end">Points</th></tr></thead>
+            <tbody>
+              {% for i in record.items %}
+                <tr>
+                  <td><div class="fw-semibold">{{ i.material.name }}</div>
+                    {% if i.quality_note %}<div class="small text-body-secondary">{{ i.quality_note }}</div>{% endif %}</td>
+                  <td class="text-end text-nowrap">{{ "%.2f"|format(i.weight_kg) }} kg</td>
+                  <td>{{ status_badge(i.quality_status) }}</td>
+                  <td class="text-end text-eco fw-semibold">+{{ i.points_earned }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+            <tfoot><tr class="table-light"><th>Total</th><th class="text-end text-nowrap">{{ "%.2f"|format(record.total_weight_kg) }} kg</th><th></th><th class="text-end text-eco">+{{ record.earned_points }}</th></tr></tfoot>
+          </table>
+        </div>
+        {% if record.quality_note %}<p class="small mt-3 mb-0"><strong>Inspection note:</strong> {{ record.quality_note }}</p>{% endif %}
+      </div>
+    </div>
+
+    {% if own and record.is_awaiting_review %}
+      <div class="card">
+        <div class="card-body">
+          <h2 class="h6">Is this correct?</h2>
+          <form method="post" action="/handovers/{{ record.id }}/confirm" data-confirm="Confirm this handover? You cannot dispute it afterwards.">
+            <input type="hidden" name="version" value="{{ version }}">
+            <button class="btn btn-eco" type="submit"><i class="bi bi-check-lg"></i> Yes, confirm</button>
+          </form>
+          <hr>
+          <form method="post" action="/handovers/{{ record.id }}/dispute">
+            {{ textarea("reason", "No, something is wrong", form, required=True, help="Say which weight or quality result is wrong and what you expected.") }}
+            <button class="btn btn-outline-danger mt-2" type="submit"><i class="bi bi-flag"></i> Dispute</button>
+          </form>
+        </div>
+      </div>
+    {% elif own and record.is_disputed %}
+      <div class="alert alert-warning mb-0">You disputed this handover. The collector or a manager will answer, then you can review it again.</div>
+    {% endif %}
+  </div>
+
+  <div class="col-12 col-lg-5">
+    <div class="card">
+      <div class="card-body">
+        <h2 class="h6 mb-3">Handover log</h2>
+        <ul class="list-unstyled mb-0">
+          <li class="mb-3">
+            <div class="fw-semibold">Recorded{% if record.recorded_by or record.collector %} by {{ (record.recorded_by or record.collector).name }}{% endif %}</div>
+            <div class="small text-body-secondary">{{ record.created_at.strftime("%d %b %Y, %H:%M") }}{% if record.booking %} · pickup #{{ record.booking.id }}{% endif %}</div>
+          </li>
+          {% for e in record.events %}
+            <li class="mb-3 border-top pt-3">
+              <div class="fw-semibold">{{ e.action|capitalize }} by {{ e.actor.name if e.actor else "a deleted account" }}</div>
+              <div class="small text-body-secondary">{{ e.created_at.strftime("%d %b %Y, %H:%M") }}</div>
+              {% if e.note %}<div class="small mt-1">{{ e.note }}</div>{% endif %}
+              {% if e.changes %}<ul class="small mt-1 mb-0">{% for line in e.changes.splitlines() %}<li>{{ line }}</li>{% endfor %}</ul>{% endif %}
+            </li>
+          {% endfor %}
+        </ul>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% if can_answer and record.is_disputed %}
+  <div class="card mt-4">
+    <div class="card-body">
+      <h2 class="h6">Answer the dispute</h2>
+      <div class="alert alert-warning small">{{ record.resident.name }}: {{ record.resident_remark }}</div>
+      <form method="post" action="/handovers/{{ record.id }}/answer" novalidate>
+        <p class="small text-body-secondary">Correct what was wrong, or leave the values as they are and only explain.</p>
+        <div class="table-responsive">
+          <table class="table table-sm align-middle" style="min-width: 38rem">
+            <thead><tr><th>Material</th><th style="width: 7rem">Weight (kg)</th><th style="width: 12rem">Quality</th><th>Note</th><th>Remove</th></tr></thead>
+            <tbody>
+              {% for i in record.items %}
+                {% set name = i.material.name %}
+                <tr>
+                  <td class="small fw-semibold">{{ name }}</td>
+                  <td><input class="form-control form-control-sm" type="number" step="0.01" min="0.01" name="weight_{{ i.id }}" value="{{ form.get('weight_%d' % i.id, '%.2f' % i.weight_kg) }}" aria-label="Weight of {{ name }}"></td>
+                  <td><select class="form-select form-select-sm" name="quality_{{ i.id }}" aria-label="Quality of {{ name }}">{{ quality_options(form.get('quality_%d' % i.id, i.quality_status)) }}</select></td>
+                  <td><input class="form-control form-control-sm" name="note_{{ i.id }}" maxlength="255" value="{{ form.get('note_%d' % i.id, i.quality_note or '') }}" aria-label="Note for {{ name }}"></td>
+                  <td class="text-center"><input class="form-check-input" type="checkbox" name="remove_{{ i.id }}" value="true" {% if form.get('remove_%d' % i.id) %}checked{% endif %} aria-label="Remove {{ name }}"></td>
+                </tr>
+              {% endfor %}
+              <tr>
+                <td><select class="form-select form-select-sm" name="material_new" aria-label="Material to add">
+                  <option value="">Add a material…</option>
+                  {% for m in materials %}<option value="{{ m.id }}" {% if form.get('material_new') == m.id|string %}selected{% endif %}>{{ m.name }}</option>{% endfor %}
+                </select></td>
+                <td><input class="form-control form-control-sm" type="number" step="0.01" min="0.01" name="weight_new" value="{{ form.get('weight_new', '') }}" aria-label="Weight of the added material"></td>
+                <td><select class="form-select form-select-sm" name="quality_new" aria-label="Quality of the added material">{{ quality_options(form.get('quality_new', 'properly_sorted')) }}</select></td>
+                <td><input class="form-control form-control-sm" name="note_new" maxlength="255" value="{{ form.get('note_new', '') }}" aria-label="Note for the added material"></td>
+                <td></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        {{ textarea("answer", "Answer to the resident", form, required=True) }}
+        <button class="btn btn-eco mt-2" type="submit">Send back to the resident</button>
+      </form>
+    </div>
+  </div>
+{% endif %}
+{% endblock %}

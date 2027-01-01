@@ -71,6 +71,11 @@ FEATURES = [
         "blurb": "View pending and officially issued eco-points, dispute incorrect entries and track audit records.",
     },
     {
+        "no": 11, "title": "Weighed Waste Handover & Quality Inspection", "short": "Handovers", "owner": "Nowrin",
+        "url": "/handovers", "icon": "clipboard-check", "roles": ("resident", "collector", "manager", "administrator"),
+        "blurb": "Check the weights and sorting quality recorded at pickup, then confirm or dispute them.",
+    },
+    {
         "no": 13, "title": "Environmental Impact & Collection Analytics Dashboard", "short": "Analytics", "owner": "Nowrin",
         "url": "/analytics", "icon": "graph-up-arrow", "roles": ("manager", "administrator"),
         "blurb": "Track collected vs accepted waste (kg), sorting quality, area participation and traced handovers.",

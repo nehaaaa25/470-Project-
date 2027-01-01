@@ -20,6 +20,7 @@ from app.models import (
     Subscription,
     SubscriptionStatus,
     Collector,
+    HandoverStatus,
     MaterialCategory,
     Reward,
     Role,
@@ -28,8 +29,8 @@ from app.models import (
     Sponsor,
 )
 from app.services import (
-    analytics_service, chat_service, dropoff_service, history_service, pickup_service, plan_service, points_service,
-    round_service, special_item_service,
+    analytics_service, chat_service, dropoff_service, handover_service, history_service, pickup_service, plan_service,
+    points_service, round_service, special_item_service,
 )
 from app.services.auth_service import FIELD_LABELS, PROFILE_FIELDS
 from app.templating import render
@@ -66,6 +67,9 @@ def _stats(db, user) -> list[dict]:
         dash, _ = analytics_service.build_dashboard(db)
         stats.append({"label": "Total waste collected", "value": f"{dash.total_collected_kg:g} kg",
                       "url": "/analytics"})
+        stats.append({"label": "Disputed handovers",
+                      "value": handover_service.count_by_status(db, user)[HandoverStatus.DISPUTED],
+                      "url": "/handovers?status=disputed"})
         stats.append({"label": "Paused (unpaid) plans",
                       "value": _count(db, Subscription, Subscription.status == SubscriptionStatus.PAUSED),
                       "url": "/plans?status=paused"})
@@ -93,6 +97,9 @@ def _stats(db, user) -> list[dict]:
              "value": sum(dropoff_service.is_upcoming(a) for a in dropoff_service.my_appointments(db, user)),
              "url": "/dropoffs/my"},
             {"label": "Eco-points (issued)", "value": wallet.issued_balance, "url": "/wallet"},
+            {"label": "Handovers to review",
+             "value": handover_service.count_by_status(db, user)[HandoverStatus.AWAITING_REVIEW],
+             "url": "/handovers?status=awaiting_review"},
             {"label": "Total recycled", "value": f"{history.total_collected_kg:g} kg", "url": "/history"},
             {"label": "Pending requests", "value": counts["pending"], "url": "/special-items?status=pending"},
             {"label": "Approved requests", "value": counts["approved"], "url": "/special-items?status=approved"},
@@ -149,6 +156,9 @@ def _stats(db, user) -> list[dict]:
             {"label": "Collections recorded",
              "value": _count(db, CollectionRecord, CollectionRecord.collector_id == user.id),
              "url": "/history"},
+            {"label": "Disputed handovers",
+             "value": handover_service.count_by_status(db, user)[HandoverStatus.DISPUTED],
+             "url": "/handovers?status=disputed"},
         ]
     return []
 

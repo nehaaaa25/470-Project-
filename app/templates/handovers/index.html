@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_header, status_badge %}
+{% block title %}Waste Handovers{% endblock %}
+{% block content %}
+{% if own %}
+  {% call page_header("My Waste Handovers", "clipboard-check", "Check what the collector weighed and how well it was sorted, then confirm or dispute it.") %}{% endcall %}
+{% else %}
+  {% call page_header("Waste Handovers", "clipboard-check", "Weighed pickups, the residents' reviews and open disputes.") %}
+    <a class="btn btn-eco btn-sm" href="/history/record"><i class="bi bi-plus-lg"></i> Record handover</a>
+  {% endcall %}
+{% endif %}
+
+<ul class="nav nav-pills mb-3 small">
+  <li class="nav-item"><a class="nav-link {% if not status %}active{% endif %}" href="/handovers">All
+    <span class="badge text-bg-light">{{ counts.values()|sum }}</span></a></li>
+  {% for s in statuses %}
+    <li class="nav-item"><a class="nav-link {% if status == s.value %}active{% endif %}" href="/handovers?status={{ s.value }}">{{ s.label }}
+      <span class="badge text-bg-light">{{ counts[s.value] }}</span></a></li>
+  {% endfor %}
+</ul>
+
+<div class="table-responsive">
+  <table class="table align-middle">
+    <thead><tr><th>#</th><th>Collected</th>{% if not own %}<th>Household</th>{% endif %}<th>Materials</th><th class="text-end">Total</th><th>Quality and review</th><th></th></tr></thead>
+    <tbody>
+      {% for r in handovers %}
+        <tr>
+          <td class="small">{{ r.id }}</td>
+          <td class="small text-nowrap">{{ r.collected_at.strftime("%d %b %Y") }}
+            {% if r.collector %}<div class="text-body-secondary">{{ r.collector.name }}</div>{% endif %}</td>
+          {% if not own %}<td class="small">{{ r.resident.name }}</td>{% endif %}
+          <td class="small">{% for i in r.items %}<span class="badge text-bg-light border me-1 mb-1">{{ i.material.name }}: {{ "%.2f"|format(i.weight_kg) }} kg</span>{% endfor %}</td>
+          <td class="text-end fw-semibold text-nowrap">{{ "%.2f"|format(r.total_weight_kg) }} kg</td>
+          <td>{{ status_badge(r.quality_status) }}<div class="mt-1">{{ status_badge(r.handover_status) }}</div></td>
+          <td class="text-end">
+            {% if own and r.is_awaiting_review %}<a class="btn btn-sm btn-eco" href="/handovers/{{ r.id }}">Review</a>
+            {% elif not own and r.is_disputed %}<a class="btn btn-sm btn-eco" href="/handovers/{{ r.id }}">Answer</a>
+            {% else %}<a class="btn btn-sm btn-outline-secondary" href="/handovers/{{ r.id }}">Open</a>{% endif %}
+          </td>
+        </tr>
+      {% else %}
+        <tr><td colspan="{{ 6 if own else 7 }}" class="text-body-secondary">No handovers{{ " with this status" if status }} yet.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

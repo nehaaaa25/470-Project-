@@ -10,7 +10,9 @@ Rules:
   partially contaminated items earn 50%, and properly sorted recyclable items earn
   round(weight_kg * points_per_kg).
 - Recording a collection linked to a PickupBooking marks that booking completed, and its stop on an
-  open collection round as collected (#8).
+  open collection round as collected (#8). A booking is weighed once.
+- Every recorded collection is a handover that waits for the resident's review (#11, handover_service.py).
+  Points of a disputed handover cannot be issued until the dispute is answered.
 """
 from datetime import date, datetime
 
@@ -214,6 +216,8 @@ def record_collection(
         booking = db.get(PickupBooking, bid)
         if booking is None or booking.resident_id != resident.id:
             raise ServiceError("The selected pickup booking does not belong to this household.")
+        if db.scalar(select(CollectionRecord.id).where(CollectionRecord.booking_id == booking.id).limit(1)):
+            raise ServiceError("This pickup was already weighed and recorded.")
 
     zone: ServiceZone | None = None
     if str(zone_id or "").strip():
@@ -319,5 +323,7 @@ def issue_record_points(db: Session, record: CollectionRecord, actor: User) -> N
         raise PermissionError("Only managers and administrators can issue pending points.")
     if record.is_points_issued:
         raise ServiceError("Points for this collection are already officially issued.")
+    if record.is_disputed:
+        raise ServiceError("The resident disputes this handover. Answer the dispute before issuing its points.")
     record.issue_points()
     db.commit()
