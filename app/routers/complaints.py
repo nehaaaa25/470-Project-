@@ -48,7 +48,7 @@ def _booking_options(bookings) -> list[tuple[int, str]]:
     return [
         (
             b.id,
-            f"#{b.id} · {b.scheduled_date:%a %d %b %Y} · {b.type_label} · {b.address}",
+            f"#{b.id} · {b.scheduled_date:%a %d %b %Y}{f', {b.time_label}' if b.slot else ''} · {b.type_label} · {b.address}",
         )
         for b in bookings
     ]

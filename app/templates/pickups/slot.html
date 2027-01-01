@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_header, input, checkbox, status_badge, post_button %}
+{% block title %}Time slot{% endblock %}
+{% block content %}
+<nav aria-label="breadcrumb"><ol class="breadcrumb small">
+  <li class="breadcrumb-item"><a href="/pickups">Pickup time slots</a></li>
+  <li class="breadcrumb-item active" aria-current="page">{{ slot.slot_date.strftime("%d %b") }}, {{ slot.time_label }}</li>
+</ol></nav>
+{% call page_header(slot.slot_date.strftime("%A %d %B %Y") ~ ", " ~ slot.time_label, "truck", slot.zone.name ~ " · " ~ slot.booked_count ~ " of " ~ slot.capacity ~ " places booked") %}{% endcall %}
+
+<div class="row g-4">
+  <div class="col-12 col-lg-8">
+    <div class="table-responsive">
+      <table class="table align-middle">
+        <thead><tr><th>#</th><th>Resident</th><th>Address</th><th>Status</th></tr></thead>
+        <tbody>
+          {% for b in slot.bookings %}
+            <tr>
+              <td>{{ b.id }}</td>
+              <td>{{ b.resident.name }}<div class="small text-body-secondary">{{ b.resident.phone or "" }}</div></td>
+              <td class="small">{{ b.address }}{% if b.notes %}<div class="text-body-secondary">{{ b.notes }}</div>{% endif %}</td>
+              <td>{{ status_badge(b.status) }}</td>
+            </tr>
+          {% else %}
+            <tr><td colspan="4" class="text-body-secondary">Nobody has booked this slot yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <div class="col-12 col-lg-4">
+    <div class="card">
+      <div class="card-body">
+        <form method="post" action="/pickups/slots/{{ slot.id }}">
+          <div class="mb-3">{{ input("capacity", "Capacity", form, type="number", required=True, attrs='min="1" max="' ~ max_capacity ~ '"') }}</div>
+          <div class="mb-3">{{ input("cutoff_hours", "Cut-off (hours before the start)", form, type="number", required=True, attrs='min="0" max="' ~ max_cutoff ~ '"', help="Now " ~ slot.cutoff_at.strftime("%a %d %b, %H:%M")) }}</div>
+          <div class="mb-3">{{ checkbox("is_active", "Open for booking", form, help="Untick to stop new bookings. Existing ones stay.") }}</div>
+          <button class="btn btn-eco" type="submit">Save</button>
+        </form>
+        {% if slot.booked_count == 0 %}<hr>{{ post_button("/pickups/slots/" ~ slot.id ~ "/delete", "Delete slot", icon="trash", confirm="Delete this time slot?") }}{% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

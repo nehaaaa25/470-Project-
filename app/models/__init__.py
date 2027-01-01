@@ -34,6 +34,7 @@ from app.models.plan import (                                                   
     Subscription,
     SubscriptionStatus,
 )
+from app.models.pickup import PickupSlot                                                   # #6  Esha
 from app.models.marketplace import (                                                       # #2  Neha
     ListingStatus,
     MarketPickupStatus,
@@ -87,6 +88,7 @@ __all__ = [
     "ItemType", "RequestStatus", "SpecialistService", "SpecialItemRequest",
     "BookingStatus", "PickupBooking", "PickupPlan", "PickupType", "PlanFrequency", "Subscription",
     "SubscriptionStatus",
+    "PickupSlot",
     "ListingStatus", "MarketPickupStatus", "MarketplaceListing", "MarketplacePickup", "OfferStatus", "PurchaseOffer",
     "ChatMessage", "ChatRoom", "NegotiationChat",
     "MarketplacePayment", "Payment", "PaymentMethod", "PaymentStatus", "PickupPayment", "Receipt",

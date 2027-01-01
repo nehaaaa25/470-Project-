@@ -45,6 +45,11 @@ FEATURES = [
         "blurb": "See centres on a map, filter by the materials they accept and find the nearest one.",
     },
     {
+        "no": 6, "title": "Waste Pickup Booking", "short": "Book a Pickup", "owner": "Esha",
+        "url": "/pickups", "icon": "truck", "roles": ("resident", "manager", "administrator"),
+        "blurb": "Book a collection time slot for your sorted waste, then move or cancel it before the cut-off.",
+    },
+    {
         "no": 9, "title": "Missed Pickup Complaints", "short": "Complaints", "owner": "Esha",
         "url": "/complaints", "icon": "exclamation-circle", "roles": ("resident", "manager", "administrator"),
         "blurb": "Report a missed pickup, track review status and accept a new pickup time slot.",

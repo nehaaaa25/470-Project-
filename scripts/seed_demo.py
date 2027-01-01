@@ -7,7 +7,7 @@ Run from the project folder (with .venv active), after `alembic upgrade head`:
 Safe to run again: anything that already exists (same name / email) is skipped.
 """
 import sys
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 
 from sqlalchemy import select
@@ -30,6 +30,7 @@ from app.models import (
     MissedPickupComplaint,
     PickupBooking,
     PickupPlan,
+    PickupSlot,
     PickupType,
     PointsDispute,
     PointsEntry,
@@ -125,6 +126,10 @@ PLANS = [
     ("Twice Weekly", "twice_weekly", "550.00", "Two pickups a week. For larger families and small shops."),
 ]
 
+# #6 pickup time slots opened in every zone for the next week: start, end, capacity (cut-off: 12 hours before)
+SLOT_WINDOWS = [(time(8), time(11), 10), (time(14), time(17), 6)]
+SLOT_DAYS = 7
+
 # #2 marketplace sample listings by the demo shop: title, material, kg, asking price per kg, description
 LISTINGS = [
     ("40 kg of flattened cardboard boxes", "Paper & Cardboard", 40, "12.00",
@@ -180,6 +185,18 @@ def seed_reference_data(db: Session) -> None:
         if not _by_name(db, PickupPlan, name):
             db.add(PickupPlan(name=name, frequency=frequency, pickups_per_week=2 if frequency == "twice_weekly" else 1,
                               monthly_fee=Decimal(fee), description=desc))
+    db.flush()
+
+    # Zones without upcoming time slots get a week of them, so running this again later refreshes the demo.
+    for name, _ in ZONES:
+        zone = _by_name(db, ServiceZone, name)
+        if db.scalar(select(PickupSlot).where(PickupSlot.zone_id == zone.id, PickupSlot.slot_date > date.today())
+                     .limit(1)) is None:
+            for offset in range(2, SLOT_DAYS + 2):
+                day = date.today() + timedelta(days=offset)
+                for start, end, capacity in SLOT_WINDOWS:
+                    db.add(PickupSlot(zone_id=zone.id, slot_date=day, start_time=start, end_time=end, capacity=capacity,
+                                      cutoff_at=datetime.combine(day, start) - timedelta(hours=12)))
     db.commit()
 
 
@@ -350,7 +367,7 @@ def seed_demo_users(db: Session) -> None:
 def main() -> int:
     with SessionLocal() as db:
         seed_reference_data(db)
-        print("Sample bins, materials, zones, centres and specialist services are in place.")
+        print("Sample bins, materials, zones, pickup slots, centres and specialist services are in place.")
         if "--demo-users" in sys.argv:
             seed_demo_users(db)
             print(f"Demo accounts ready. Password for all of them: {DEMO_PASSWORD}")

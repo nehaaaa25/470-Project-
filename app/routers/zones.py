@@ -94,8 +94,11 @@ def zone_edit(
 def zone_delete(request: Request, db: DbSession, zone_id: int):
     zone = found(svc.get_zone(db, zone_id), "Zone")
     name = zone.name
-    svc.delete_zone(db, zone)
-    flash(request, f"Zone '{name}' deleted.", "info")
+    try:
+        svc.delete_zone(db, zone)
+        flash(request, f"Zone '{name}' deleted.", "info")
+    except ServiceError as e:
+        flash(request, str(e), "danger")
     return _go("/zones")
 
 

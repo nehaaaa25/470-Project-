@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_header, input, select, error_alert %}
+{% block title %}Pickup Time Slots{% endblock %}
+{% block content %}
+{% call page_header("Pickup Time Slots", "truck", "Open collection times for each zone and see how full they are.") %}{% endcall %}
+
+<details class="card mb-4" {% if error or not slots %}open{% endif %}>
+  <summary class="card-body fw-semibold">Open new time slots</summary>
+  <div class="card-body pt-0">
+    {{ error_alert(error) }}
+    {% if zones %}
+    <form method="post" action="/pickups/slots" class="row g-3">
+      <div class="col-12 col-md-4">{{ select("zone_id", "Zone", form, zones|pairs) }}</div>
+      <div class="col-6 col-md-4">{{ input("first_date", "First date", form, type="date", required=True, attrs='min="' ~ min_date ~ '" max="' ~ max_date ~ '"') }}</div>
+      <div class="col-6 col-md-4">{{ input("last_date", "Last date", form, type="date", required=True, attrs='min="' ~ min_date ~ '" max="' ~ max_date ~ '"') }}</div>
+      <div class="col-12">
+        <div class="form-label">On these weekdays</div>
+        <div class="d-flex flex-wrap gap-2">
+          {% for key, label in weekdays.items() %}
+            <input class="btn-check" type="checkbox" name="days" value="{{ key }}" id="day-{{ key }}" autocomplete="off" {% if key in form.days %}checked{% endif %}>
+            <label class="btn btn-outline-secondary btn-sm" for="day-{{ key }}">{{ label[:3] }}</label>
+          {% endfor %}
+        </div>
+      </div>
+      <div class="col-6 col-md-3">{{ input("start_time", "Start time", form, type="time", required=True) }}</div>
+      <div class="col-6 col-md-3">{{ input("end_time", "End time", form, type="time", required=True) }}</div>
+      <div class="col-6 col-md-3">{{ input("capacity", "Capacity", form, type="number", required=True, attrs='min="1"', help="Pickups per slot") }}</div>
+      <div class="col-6 col-md-3">{{ input("cutoff_hours", "Cut-off (hours)", form, type="number", required=True, attrs='min="0"', help="Hours before the start") }}</div>
+      <div class="col-12"><button class="btn btn-eco" type="submit">Open slots</button></div>
+    </form>
+    {% else %}<p class="mb-0">Add an active <a href="/zones">service zone</a> first.</p>{% endif %}
+  </div>
+</details>
+
+<form method="get" action="/pickups" class="d-flex flex-wrap gap-2 mb-3">
+  <select class="form-select form-select-sm w-auto" name="zone" aria-label="Zone">
+    <option value="0">All zones</option>
+    {% for z in zones %}<option value="{{ z.id }}" {% if z.id == zone %}selected{% endif %}>{{ z.name }}</option>{% endfor %}
+  </select>
+  <select class="form-select form-select-sm w-auto" name="past" aria-label="Period">
+    <option value="false">Today and later</option>
+    <option value="true" {% if past %}selected{% endif %}>Past</option>
+  </select>
+  <button class="btn btn-sm btn-outline-secondary" type="submit">Show</button>
+</form>
+
+<div class="table-responsive">
+  <table class="table align-middle">
+    <thead><tr><th>Date</th><th>Time</th><th>Zone</th><th>Booked</th><th>Cut-off</th><th>Status</th><th></th></tr></thead>
+    <tbody>
+      {% for s in slots %}
+        <tr>
+          <td class="text-nowrap">{{ s.slot_date.strftime("%a %d %b %Y") }}</td>
+          <td class="text-nowrap">{{ s.time_label }}</td>
+          <td>{{ s.zone.name }}</td>
+          <td class="text-nowrap">{{ s.booked_count }} of {{ s.capacity }}</td>
+          <td class="small text-nowrap">{{ s.cutoff_at.strftime("%d %b, %H:%M") }}</td>
+          <td>{% if not s.is_open() %}<span class="badge text-bg-secondary">Closed</span>{% elif s.available_spots == 0 %}<span class="badge text-bg-warning">Full</span>{% else %}<span class="badge text-bg-success">Open</span>{% endif %}</td>
+          <td class="text-end"><a class="btn btn-sm btn-outline-secondary" href="/pickups/slots/{{ s.id }}">View</a></td>
+        </tr>
+      {% else %}
+        <tr><td colspan="7" class="text-body-secondary">No time slots here.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

@@ -1,9 +1,9 @@
 """Business rules for #10 Collector & Service Zone Management."""
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
-from app.models import Collector, Role, ServiceZone
+from app.models import Collector, PickupBooking, PickupSlot, Role, ServiceZone
 from app.services import auth_service
 from app.services import validation as v
 from app.services.validation import ServiceError
@@ -47,6 +47,12 @@ def save_zone(
 
 
 def delete_zone(db: Session, zone: ServiceZone) -> None:
+    booked = db.scalar(select(PickupBooking.id).join(PickupSlot, PickupBooking.slot_id == PickupSlot.id)
+                       .where(PickupSlot.zone_id == zone.id).limit(1))
+    if booked is not None:
+        raise ServiceError("Residents have booked pickups in this zone, so it cannot be deleted. "
+                           "Untick 'Zone is active' instead.")
+    db.execute(delete(PickupSlot).where(PickupSlot.zone_id == zone.id))  # empty slots go with the zone (#6)
     db.delete(zone)  # link rows in collector_zones are removed too
     db.commit()
 

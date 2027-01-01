@@ -121,7 +121,7 @@
     <tbody>
       {% for b in pickups %}
         <tr>
-          <td class="text-nowrap">{{ b.scheduled_date.strftime("%a %d %b %Y") }}</td>
+          <td class="text-nowrap">{{ b.scheduled_date.strftime("%a %d %b %Y") }}{% if b.slot %}<div class="small text-body-secondary">{{ b.time_label }}</div>{% endif %}</td>
           <td>{{ b.type_label }}{% if b.notes %}<div class="small text-body-secondary">{{ b.notes }}</div>{% endif %}</td>
           <td class="small">{{ b.address }}</td>
           <td>{{ status_badge(b.status) }}</td>
@@ -133,6 +133,7 @@
             {% elif b.paid_payment and b.paid_payment.receipt %}
               <a class="btn btn-sm btn-outline-secondary" href="/payments/receipts/{{ b.paid_payment.receipt.receipt_no }}">Receipt</a>
             {% endif %}
+            {% if b.slot %}<a class="btn btn-sm btn-outline-secondary" href="/pickups/my">Manage</a>{% endif %}
             {% if b.status == "scheduled" and b.scheduled_date <= today() %}
               <a class="btn btn-sm btn-outline-warning" href="/complaints/new?booking_id={{ b.id }}">Report missed</a>
             {% endif %}

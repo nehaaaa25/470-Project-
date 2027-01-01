@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_header, status_badge, post_button %}
+{% block title %}My Pickup Bookings{% endblock %}
+{% block content %}
+{% call page_header("My Pickup Bookings", "truck", "Time slots you booked for sorted waste.") %}
+  <a class="btn btn-eco btn-sm" href="/pickups"><i class="bi bi-plus-lg"></i> Book a pickup</a>
+{% endcall %}
+
+<h2 class="h5">Upcoming</h2>
+{% for b in upcoming %}
+  <div class="card mb-3">
+    <div class="card-body d-flex flex-wrap align-items-center gap-3">
+      <div class="me-auto">
+        <div class="fw-semibold">{{ b.scheduled_date.strftime("%A %d %B") }}, {{ b.time_label }}</div>
+        <div class="small text-body-secondary">{{ b.slot.zone.name }} · {{ b.address }}</div>
+        {% if b.notes %}<div class="small text-body-secondary">{{ b.notes }}</div>{% endif %}
+        <div class="small mt-1">
+          {% if b.id in changeable %}Move or cancel until {{ b.slot.cutoff_at.strftime("%a %d %b, %H:%M") }}
+          {% else %}The cut-off has passed, so this pickup can no longer be changed.{% endif %}
+        </div>
+      </div>
+      {% if b.id in changeable %}
+        <div class="d-flex gap-2">
+          <a class="btn btn-sm btn-outline-secondary" href="/pickups/bookings/{{ b.id }}/reschedule">Change time</a>
+          {{ post_button("/pickups/bookings/" ~ b.id ~ "/cancel", "Cancel", confirm="Cancel this pickup?") }}
+        </div>
+      {% endif %}
+      {% if b.scheduled_date <= today() %}<a class="btn btn-sm btn-outline-warning" href="/complaints/new?booking_id={{ b.id }}">Report missed</a>{% endif %}
+    </div>
+  </div>
+{% else %}
+  <p class="text-body-secondary">No upcoming bookings. <a href="/pickups">Choose a time slot</a>.</p>
+{% endfor %}
+
+{% if earlier %}
+  <h2 class="h5 mt-4">Earlier and cancelled</h2>
+  <div class="table-responsive">
+    <table class="table align-middle">
+      <thead><tr><th>Date</th><th>Time</th><th>Zone</th><th>Status</th><th></th></tr></thead>
+      <tbody>
+        {% for b in earlier %}
+          <tr>
+            <td class="text-nowrap">{{ b.scheduled_date.strftime("%a %d %b %Y") }}</td>
+            <td class="text-nowrap">{{ b.time_label }}</td>
+            <td>{{ b.slot.zone.name }}</td>
+            <td>{{ status_badge(b.status) }}</td>
+            <td class="text-end">{% if b.status == "scheduled" %}<a class="btn btn-sm btn-outline-warning" href="/complaints/new?booking_id={{ b.id }}">Report missed</a>{% endif %}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endif %}
+{% endblock %}
