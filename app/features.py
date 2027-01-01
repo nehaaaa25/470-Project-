@@ -76,6 +76,11 @@ FEATURES = [
         "blurb": "Check the weights and sorting quality recorded at pickup, then confirm or dispute them.",
     },
     {
+        "no": 12, "title": "Waste Batch Transfer & Centre Acceptance", "short": "Batches", "owner": "Nowrin",
+        "url": "/batches", "icon": "boxes", "roles": ("collector", "centre_staff", "manager", "administrator"),
+        "blurb": "Group collected waste into batches for a centre, which weighs them and accepts or rejects each portion.",
+    },
+    {
         "no": 13, "title": "Environmental Impact & Collection Analytics Dashboard", "short": "Analytics", "owner": "Nowrin",
         "url": "/analytics", "icon": "graph-up-arrow", "roles": ("manager", "administrator"),
         "blurb": "Track collected vs accepted waste (kg), sorting quality, area participation and traced handovers.",

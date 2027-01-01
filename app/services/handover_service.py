@@ -9,6 +9,7 @@ Rules:
   They always explain their answer, and can correct weights and quality, remove a material or add one.
   The handover then goes back to the resident, who can confirm it or dispute it again.
 - Corrected materials get new points and a new accepted weight; the others keep theirs.
+- A material that was sent to a centre in a batch (#12) cannot be removed any more, only corrected.
 - Every answer is kept in the handover's log, with old and new values for a correction.
 - Residents see their own handovers, collectors the ones they collected or recorded, managers and administrators all.
 
@@ -76,6 +77,8 @@ def _handover(record_id: int):
         selectinload(CollectionRecord.resident), selectinload(CollectionRecord.collector),
         selectinload(CollectionRecord.recorded_by), selectinload(CollectionRecord.booking),
         selectinload(CollectionRecord.items).selectinload(CollectionRecordItem.material),
+        selectinload(CollectionRecord.items).selectinload(CollectionRecordItem.batch),
+        selectinload(CollectionRecord.items).selectinload(CollectionRecordItem.decision),
         selectinload(CollectionRecord.events).selectinload(HandoverEvent.actor))
 
 
@@ -169,6 +172,9 @@ def _apply_corrections(db: Session, record: CollectionRecord, items: dict[int, d
         name = item.material.name
         old = (item.weight_kg, item.quality_status, item.quality_note or None)
         if raw.get("remove"):
+            if item.batch and not item.batch.is_open:
+                raise ServiceError(f"{name} was already sent to a centre in batch #{item.batch_id}, so it cannot be "
+                                   "removed. Correct its weight instead.")
             record.items.remove(item)
             changes.append(f"{name}: removed (was {_describe(*old)})")
             continue

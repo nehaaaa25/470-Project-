@@ -116,6 +116,7 @@ def get_record(db: Session, record_id: int) -> CollectionRecord | None:
             selectinload(CollectionRecord.items)
             .selectinload(CollectionRecordItem.material)
             .selectinload(MaterialCategory.bin_type),
+            selectinload(CollectionRecord.items).selectinload(CollectionRecordItem.decision),
         )
     )
 

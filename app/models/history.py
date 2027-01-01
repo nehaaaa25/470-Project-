@@ -206,8 +206,10 @@ class CollectionRecord(Base):
             self.quality_status = QualityStatus.PARTIALLY_CONTAMINATED.value
 
     def refresh_acceptance_status(self) -> None:
-        if self.acceptance_status == AcceptanceStatus.PENDING or not self.items:
+        if not self.items:
             return
+        if self.acceptance_status == AcceptanceStatus.PENDING and not all(item.decision for item in self.items):
+            return  # still waiting for a centre's decision (#12)
         collected = self.total_weight_kg
         accepted = round(sum(item.effective_accepted_kg for item in self.items), 2)
         if accepted <= 0:
@@ -263,6 +265,8 @@ class CollectionRecordItem(Base):
     )
     quality_note: Mapped[str | None] = mapped_column(String(255))
     points_earned: Mapped[int] = mapped_column(Integer, default=0)
+    # The batch that takes it to a centre (#12). The `batch` and `decision` relationships are added in batch.py.
+    batch_id: Mapped[int | None] = mapped_column(ForeignKey("waste_batches.id", ondelete="SET NULL"), index=True)
 
     record: Mapped[CollectionRecord] = relationship(back_populates="items")
     material: Mapped[MaterialCategory] = relationship()
@@ -280,11 +284,15 @@ class CollectionRecordItem(Base):
         return QualityStatus(self.quality_status).label
 
     def correct(self, weight_kg: float, quality_status: str, quality_note: str | None) -> None:
-        """Replace the recorded result, with the points and accepted weight that follow from it (#11)."""
+        """Replace the recorded result, with the points and accepted weight that follow from it (#11).
+
+        A centre's decision (#12) stands, but never accepts more than was collected.
+        """
         self.weight_kg = round(weight_kg, 2)
         self.quality_status = quality_status
         self.quality_note = quality_note
-        self.accepted_weight_kg = default_accepted_kg(weight_kg, quality_status)
+        self.accepted_weight_kg = (min(self.decision.accepted_weight_kg, self.weight_kg) if self.decision
+                                   else default_accepted_kg(weight_kg, quality_status))
         self.points_earned = compute_item_points(self.material, weight_kg, quality_status)
 
     def report_contamination(self, note: str) -> None:

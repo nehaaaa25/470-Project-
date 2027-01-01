@@ -1,0 +1,134 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_header, status_badge, input, textarea, error_alert, post_button %}
+{% from "batches/_items.html" import item_checklist %}
+{% block title %}Batch #{{ batch.id }}{% endblock %}
+{% block content %}
+{% set portions = batch["items"] %}
+{% set inspection = batch.inspection %}
+<nav aria-label="breadcrumb"><ol class="breadcrumb small">
+  <li class="breadcrumb-item"><a href="/batches">Batches</a></li>
+  <li class="breadcrumb-item active" aria-current="page">Batch #{{ batch.id }}</li>
+</ol></nav>
+{% call page_header("Waste Batch #" ~ batch.id, "boxes", "For " ~ batch.centre.name) %}
+  {{ status_badge(batch.status) }}
+  {% if can_edit %}
+    {% if portions %}{{ post_button("/batches/" ~ batch.id ~ "/transfer", "Transfer to centre", style="eco", icon="truck", confirm="Transfer this batch? Its contents cannot be changed afterwards.") }}{% endif %}
+    {{ post_button("/batches/" ~ batch.id ~ "/delete", "Delete", icon="trash", confirm="Delete this batch? Its materials can be batched again.") }}
+  {% endif %}
+{% endcall %}
+{{ error_alert(error) }}
+
+<div class="row g-4">
+  <div class="col-12 col-xl-8">
+    <div class="card">
+      <div class="card-body">
+        {% if can_inspect %}
+          <h2 class="h6">Weigh and inspect</h2>
+          <form method="post" action="/batches/{{ batch.id }}/inspect" novalidate data-confirm="Save this inspection? It cannot be changed afterwards.">
+            <p class="small text-body-secondary">The collectors recorded <strong>{{ "%.2f"|format(batch.recorded_weight_kg) }} kg</strong>. Weigh the whole batch, then decide on each portion.</p>
+            <div class="row g-3 mb-3">
+              <div class="col-12 col-md-4">{{ input("measured_weight_kg", "Measured weight (kg)", form, type="number", required=True, attrs='step="0.01" min="0.01"') }}</div>
+              <div class="col-12 col-md-8">{{ textarea("discrepancy_reason", "Explain the difference", form, rows=2, help="Needed when the measured weight is not the recorded weight.") }}</div>
+            </div>
+            <div class="table-responsive">
+              <table class="table table-sm align-middle" style="min-width: 40rem">
+                <thead><tr><th>Portion</th><th class="text-end">Recorded</th><th style="width: 8rem">Decision</th><th style="width: 7.5rem">Accepted (kg)</th><th>Reason</th></tr></thead>
+                <tbody>
+                  {% for i in portions %}
+                    {% set name = i.material.name ~ ", handover #" ~ i.record_id %}
+                    {% set decision = form.get("decision_%d" % i.id, "accepted") %}
+                    <tr>
+                      <td><div class="fw-semibold">{{ i.material.name }}</div>
+                        <div class="small text-body-secondary">Handover #{{ i.record_id }} · {{ i.quality_label }}{% if i.quality_note %} ({{ i.quality_note }}){% endif %}</div></td>
+                      <td class="text-end text-nowrap">{{ "%.2f"|format(i.weight_kg) }} kg</td>
+                      <td><select class="form-select form-select-sm" name="decision_{{ i.id }}" aria-label="Decision for {{ name }}">
+                        <option value="accepted" {% if decision == "accepted" %}selected{% endif %}>Accept</option>
+                        <option value="rejected" {% if decision == "rejected" %}selected{% endif %}>Reject</option>
+                      </select></td>
+                      <td><input class="form-control form-control-sm" type="number" step="0.01" min="0" name="accepted_{{ i.id }}" value="{{ form.get('accepted_%d' % i.id, '%.2f' % i.weight_kg) }}" aria-label="Accepted weight of {{ name }}"></td>
+                      <td><input class="form-control form-control-sm" name="reason_{{ i.id }}" maxlength="255" value="{{ form.get('reason_%d' % i.id, '') }}" aria-label="Reason for {{ name }}"></td>
+                    </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+            <p class="small text-body-secondary">A reason is needed when you reject a portion or accept less than was recorded. A rejected portion counts as 0 kg.</p>
+            <button class="btn btn-eco" type="submit">Save inspection</button>
+          </form>
+        {% else %}
+          <h2 class="h6 mb-3">Portions</h2>
+          <div class="table-responsive">
+            <table class="table align-middle mb-0">
+              <thead><tr><th>Material</th><th>Handover</th><th class="text-end">Recorded</th>{% if inspection %}<th class="text-end">Accepted</th><th>Decision</th>{% else %}<th>Quality</th>{% endif %}{% if can_edit %}<th></th>{% endif %}</tr></thead>
+              <tbody>
+                {% for i in portions %}
+                  {% set d = i.decision %}
+                  {% set recorded = d.recorded_weight_kg if d else i.weight_kg %}
+                  <tr>
+                    <td class="fw-semibold">{{ i.material.name }}</td>
+                    <td class="small">{% if has_role(current_user, 'centre_staff') %}#{{ i.record_id }}{% else %}<a href="/history/records/{{ i.record_id }}">#{{ i.record_id }}</a> · {{ i.record.resident.name }}{% endif %}
+                      {% if i.record.collector %}<div class="text-body-secondary">{{ i.record.collector.name }}</div>{% endif %}</td>
+                    <td class="text-end text-nowrap">{{ "%.2f"|format(recorded) }} kg
+                      {% if d and i.weight_kg != d.recorded_weight_kg %}<div class="small text-body-secondary">later corrected to {{ "%.2f"|format(i.weight_kg) }} kg</div>{% endif %}</td>
+                    {% if inspection %}
+                      <td class="text-end text-nowrap">{{ "%.2f"|format(d.accepted_weight_kg) }} kg</td>
+                      <td>{{ status_badge(d.decision) }}{% if d.reason %}<div class="small text-body-secondary">{{ d.reason }}</div>{% endif %}</td>
+                    {% else %}<td>{{ status_badge(i.quality_status) }}</td>{% endif %}
+                    {% if can_edit %}<td class="text-end">{{ post_button("/batches/" ~ batch.id ~ "/items/" ~ i.id ~ "/remove", "Remove", style="outline-secondary") }}</td>{% endif %}
+                  </tr>
+                {% else %}
+                  <tr><td colspan="5" class="text-body-secondary">This batch is empty.</td></tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% endif %}
+      </div>
+    </div>
+
+    {% if waiting %}
+      <div class="card mt-4">
+        <div class="card-body">
+          <h2 class="h6">Add materials</h2>
+          <form method="post" action="/batches/{{ batch.id }}/items">
+            {{ item_checklist(waiting) }}
+            <button class="btn btn-sm btn-eco" type="submit">Add to batch</button>
+          </form>
+        </div>
+      </div>
+    {% endif %}
+  </div>
+
+  <div class="col-12 col-xl-4">
+    <div class="card mb-4">
+      <div class="card-body">
+        <h2 class="h6 mb-3">Weights</h2>
+        <dl class="row mb-0">
+          <dt class="col-7">Recorded</dt><dd class="col-5 text-end">{{ "%.2f"|format(batch.recorded_weight_kg) }} kg</dd>
+          {% if inspection %}
+            <dt class="col-7">Measured</dt><dd class="col-5 text-end">{{ "%.2f"|format(inspection.measured_weight_kg) }} kg</dd>
+            <dt class="col-7">Difference</dt><dd class="col-5 text-end">{{ "%+.2f"|format(inspection.weight_difference_kg) if inspection.weight_difference_kg else "0.00" }} kg</dd>
+            <dt class="col-7">Accepted</dt><dd class="col-5 text-end fw-semibold text-success">{{ "%.2f"|format(inspection.accepted_weight_kg) }} kg</dd>
+          {% endif %}
+        </dl>
+        {% if inspection and inspection.discrepancy_reason %}<p class="small mt-2 mb-0"><strong>Why it differs:</strong> {{ inspection.discrepancy_reason }}</p>{% endif %}
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-body">
+        <h2 class="h6 mb-3">Transfer log</h2>
+        <ul class="list-unstyled mb-0">
+          {% for action, person, at in [("Created", batch.created_by, batch.created_at), ("Transferred", batch.transferred_by, batch.transferred_at),
+                                        ("Inspected", inspection.inspected_by if inspection else none, inspection.inspected_at if inspection else none)] if at %}
+            <li class="{% if not loop.first %}border-top pt-3 {% endif %}mb-3">
+              <div class="fw-semibold">{{ action }} by {{ person.name if person else "a deleted account" }}</div>
+              <div class="small text-body-secondary">{{ at.strftime("%d %b %Y, %H:%M") }}</div>
+            </li>
+          {% endfor %}
+        </ul>
+        {% if batch.is_in_transit and not can_inspect %}<p class="small text-body-secondary mb-0">Waiting for {{ batch.centre.name }} to weigh and inspect it.</p>{% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

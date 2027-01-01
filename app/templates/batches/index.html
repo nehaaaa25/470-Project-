@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_header, status_badge %}
+{% block title %}Waste Batches{% endblock %}
+{% block content %}
+{% call page_header("Waste Batches", "boxes", "Collected waste on its way to a centre, and what the centre accepted." if can_create else "Batches sent to your centre, to weigh and inspect.") %}
+  {% if can_create %}<a class="btn btn-eco btn-sm" href="/batches/new"><i class="bi bi-plus-lg"></i> New batch</a>{% endif %}
+{% endcall %}
+
+{% if no_centre %}
+  <div class="alert alert-info"><i class="bi bi-info-circle"></i> You are not assigned to a centre yet. Ask a manager to assign you.</div>
+{% else %}
+<ul class="nav nav-pills mb-3 small">
+  <li class="nav-item"><a class="nav-link {% if not status %}active{% endif %}" href="/batches">All
+    <span class="badge text-bg-light">{{ counts.values()|sum }}</span></a></li>
+  {% for s in statuses %}
+    <li class="nav-item"><a class="nav-link {% if status == s.value %}active{% endif %}" href="/batches?status={{ s.value }}">{{ s.label }}
+      <span class="badge text-bg-light">{{ counts[s.value] }}</span></a></li>
+  {% endfor %}
+</ul>
+
+<div class="table-responsive">
+  <table class="table align-middle">
+    <thead><tr><th>#</th><th>Centre</th><th>Created</th><th class="text-end">Recorded</th><th class="text-end">Measured</th><th class="text-end">Accepted</th><th>Status</th><th></th></tr></thead>
+    <tbody>
+      {% for b in batches %}
+        <tr>
+          <td class="small">{{ b.id }}</td>
+          <td>{{ b.centre.name }}<div class="small text-body-secondary">{{ b["items"]|length }} portion(s)</div></td>
+          <td class="small text-nowrap">{{ b.created_at.strftime("%d %b %Y") }}{% if b.created_by %}<div class="text-body-secondary">{{ b.created_by.name }}</div>{% endif %}</td>
+          <td class="text-end text-nowrap">{{ "%.2f"|format(b.recorded_weight_kg) }} kg</td>
+          <td class="text-end text-nowrap">{% if b.inspection %}{{ "%.2f"|format(b.inspection.measured_weight_kg) }} kg{% else %}—{% endif %}</td>
+          <td class="text-end text-nowrap">{% if b.inspection %}{{ "%.2f"|format(b.inspection.accepted_weight_kg) }} kg{% else %}—{% endif %}</td>
+          <td>{{ status_badge(b.status) }}</td>
+          <td class="text-end">{% if b.is_in_transit and has_role(current_user, 'centre_staff') %}<a class="btn btn-sm btn-eco" href="/batches/{{ b.id }}">Inspect</a>
+            {% else %}<a class="btn btn-sm btn-outline-secondary" href="/batches/{{ b.id }}">Open</a>{% endif %}</td>
+        </tr>
+      {% else %}
+        <tr><td colspan="8" class="text-body-secondary">No batches{{ " with this status" if status }} yet.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+{% endblock %}
