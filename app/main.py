@@ -26,6 +26,7 @@ from app.routers import (
     batches,
     centre_map,
     centres,
+    challenges,
     complaints,
     dropoffs,
     handovers,
@@ -53,9 +54,11 @@ app.add_middleware(SessionMiddleware, secret_key=settings.secret_key, same_site=
 app.mount("/static", StaticFiles(directory=BASE_DIR / "app" / "static"), name="static")
 
 for module in (pages, auth, materials, zones, centres, sponsors, special_items, plans, payments, pickups,
-               dropoffs, rounds, marketplace, centre_map, complaints, wallet, rewards, handovers, batches, history, analytics):
+               dropoffs, rounds, marketplace, centre_map, complaints, wallet, rewards, challenges,
+               handovers, batches, history, analytics):
     app.include_router(module.router)
 app.include_router(marketplace.ws_router)  # live negotiation chat (WebSocket)
+app.include_router(challenges.ws_router)  # live team chat (WebSocket)
 
 
 @app.exception_handler(LoginRequired)

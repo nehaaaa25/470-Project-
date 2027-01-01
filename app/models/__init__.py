@@ -52,6 +52,16 @@ from app.models.marketplace import (                                            
     PurchaseOffer,
 )
 from app.models.chat import ChatMessage, ChatRoom, NegotiationChat                         # #2  Neha
+from app.models.challenge import (                                                         # #17 Rifa
+    ActivityCompletion,
+    Challenge,
+    ChallengeActivity,
+    ChallengeParticipation,
+    ChallengeStatus,
+    Team,
+    TeamChat,
+    TeamMember,
+)
 from app.models.payment import (                                                           # #1, #2 Neha
     MarketplacePayment,
     Payment,
@@ -105,6 +115,8 @@ __all__ = [
     "AppointmentStatus", "DropOffAppointment", "DropOffSlot",
     "ListingStatus", "MarketPickupStatus", "MarketplaceListing", "MarketplacePickup", "OfferStatus", "PurchaseOffer",
     "ChatMessage", "ChatRoom", "NegotiationChat",
+    "ActivityCompletion", "Challenge", "ChallengeActivity", "ChallengeParticipation", "ChallengeStatus",
+    "Team", "TeamChat", "TeamMember",
     "MarketplacePayment", "Payment", "PaymentMethod", "PaymentStatus", "PickupPayment", "Receipt",
     "SubscriptionPayment",
     "ComplaintStatus", "MissedPickupComplaint", "TIME_SLOTS", "TIME_SLOT_LABELS",

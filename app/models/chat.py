@@ -1,7 +1,7 @@
 """Real-time chat (used by #2 Recyclables Marketplace, owner: Neha)
 
 Class diagram:
-    ChatRoom {abstract} <|-- NegotiationChat   (TeamChat for #17 Community Challenges comes later)
+    ChatRoom {abstract} <|-- NegotiationChat, TeamChat   (TeamChat of #17 is in challenge.py)
     ChatRoom 1 ◆---- * ChatMessage * ---- 1 User (sender)
     PurchaseOffer 1 ---- 0..1 NegotiationChat
 

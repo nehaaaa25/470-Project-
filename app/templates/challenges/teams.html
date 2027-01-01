@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_header, input, select, post_button, error_alert %}
+{% block title %}Neighbourhood Teams{% endblock %}
+{% block content %}
+{{ page_header("Neighbourhood Teams", "people", "Join a team near you, or start one. You can be in one team at a time.") }}
+{{ error_alert(error) }}
+<div class="row g-4">
+  <div class="col-12 col-lg-8">
+    <form method="get" action="/challenges/teams" class="d-flex gap-2 mb-3">
+      <select class="form-select" name="zone" aria-label="Neighbourhood">
+        <option value="">All neighbourhoods</option>
+        {% for z in zones %}<option value="{{ z.id }}" {% if z.id == zone_id %}selected{% endif %}>{{ z.name }}</option>{% endfor %}
+      </select>
+      <button class="btn btn-outline-secondary" type="submit">Filter</button>
+    </form>
+    {% for t in teams %}
+      <div class="card mb-2">
+        <div class="card-body py-2 d-flex align-items-center gap-3">
+          <div class="me-auto">
+            <div class="fw-semibold">{{ t.name }}</div>
+            <div class="small text-body-secondary">{{ t.zone.name }} · {{ t.members|length }} of {{ max_size }} members</div>
+          </div>
+          {% if member and member.team_id == t.id %}<a class="btn btn-sm btn-eco-soft" href="/challenges/teams/my">Your team</a>
+          {% elif t.is_full %}<span class="badge text-bg-secondary">Full</span>
+          {% elif not member %}{{ post_button("/challenges/teams/" ~ t.id ~ "/join", "Join", style="eco") }}{% endif %}
+        </div>
+      </div>
+    {% else %}
+      <p class="text-body-secondary">No teams here yet.</p>
+    {% endfor %}
+  </div>
+  <div class="col-12 col-lg-4">
+    {% if member %}
+      <p class="small text-body-secondary">You are in {{ member.team.name }}. To switch, leave it first on <a href="/challenges/teams/my">your team's page</a>.</p>
+    {% else %}
+      <div class="card">
+        <div class="card-body">
+          <h2 class="h6">Start a team</h2>
+          <form method="post" action="/challenges/teams">
+            <div class="mb-3">{{ input("name", "Team name", form, required=True, attrs='maxlength="60"') }}</div>
+            <div class="mb-3">{{ select("zone_id", "Neighbourhood", form, zones|pairs) }}</div>
+            <button class="btn btn-eco" type="submit">Start team</button>
+          </form>
+        </div>
+      </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

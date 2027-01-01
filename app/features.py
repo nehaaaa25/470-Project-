@@ -76,6 +76,11 @@ FEATURES = [
         "blurb": "Redeem eco-points for sponsor rewards with a one-time collection code, verified at handover.",
     },
     {
+        "no": 17, "title": "Community Challenges & Team Chat", "short": "Challenges", "owner": "Rifa",
+        "url": "/challenges", "icon": "trophy", "roles": ("resident", "administrator"),
+        "blurb": "Join a neighbourhood team, complete challenge activities, chat live and climb the leaderboard.",
+    },
+    {
         "no": 11, "title": "Weighed Waste Handover & Quality Inspection", "short": "Handovers", "owner": "Nowrin",
         "url": "/handovers", "icon": "clipboard-check", "roles": ("resident", "collector", "manager", "administrator"),
         "blurb": "Check the weights and sorting quality recorded at pickup, then confirm or dispute them.",

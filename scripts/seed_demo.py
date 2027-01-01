@@ -29,6 +29,9 @@ from app.models import (
     CollectionRound,
     CollectionStop,
     DropOffSlot,
+    Challenge,
+    ChallengeActivity,
+    ChallengeParticipation,
     EcoPointsWallet,
     MarketplaceListing,
     MaterialCategory,
@@ -51,6 +54,8 @@ from app.models import (
     ServiceZone,
     SpecialistService,
     Sponsor,
+    Team,
+    TeamChat,
     User,
 )
 from app.services.auth_service import register_user
@@ -144,6 +149,11 @@ DEMO_REWARDS = [
     ("Reusable jute shopping bag", "Handmade jute bag from a local cooperative.", 150, 50),
     ("Bamboo toothbrush", "Collect it at the customer desk, every day from 10:00 to 20:00.", 60, 30),
 ]
+
+# #17 a challenge that runs now: title, description, activities
+DEMO_CHALLENGE = ("Plastic-Free Week", "One week without single-use plastic, together with your neighbours.",
+                  ["Shop with a reusable bag", "Carry your own water bottle", "Say no to plastic cutlery",
+                   "Sort and rinse all plastic at home", "Get a neighbour to join"])
 
 # #2 marketplace sample listings by the demo shop: title, material, kg, asking price per kg, description
 LISTINGS = [
@@ -409,6 +419,20 @@ def seed_demo_users(db: Session) -> None:
             s2.refresh_acceptance_status()
 
             db.add_all([s1, s2])
+
+    # A running challenge with two neighbourhood teams (#17).
+    title, description, activities = DEMO_CHALLENGE
+    if demo_resident and shop and db.scalar(select(Challenge)) is None and db.scalar(select(Team)) is None:
+        challenge = Challenge(title=title, description=description, start_date=date.today(),
+                              end_date=date.today() + timedelta(days=6), created_by=demo_admin,
+                              activities=[ChallengeActivity(title=a) for a in activities])
+        for name, zone_name, resident in (("Mohakhali Green Team", "Mohakhali", demo_resident),
+                                          ("Banani Recyclers", "Banani", shop)):
+            if zone_name in zones:
+                team = Team(name=name, zone=zones[zone_name], chat=TeamChat())
+                team.add_member(resident)
+                challenge.participations.append(ChallengeParticipation(team=team))
+        db.add(challenge)
     db.commit()
 
 

@@ -3,7 +3,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
-from app.models import Collector, PickupBooking, PickupSlot, Role, ServiceZone
+from app.models import Collector, PickupBooking, PickupSlot, Role, ServiceZone, Team
 from app.services import auth_service
 from app.services import validation as v
 from app.services.validation import ServiceError
@@ -51,6 +51,9 @@ def delete_zone(db: Session, zone: ServiceZone) -> None:
                        .where(PickupSlot.zone_id == zone.id).limit(1))
     if booked is not None:
         raise ServiceError("Residents have booked pickups in this zone, so it cannot be deleted. "
+                           "Untick 'Zone is active' instead.")
+    if db.scalar(select(Team.id).where(Team.zone_id == zone.id).limit(1)) is not None:
+        raise ServiceError("Neighbourhood teams (#17) are based in this zone, so it cannot be deleted. "
                            "Untick 'Zone is active' instead.")
     db.execute(delete(PickupSlot).where(PickupSlot.zone_id == zone.id))  # empty slots go with the zone (#6)
     db.delete(zone)  # link rows in collector_zones are removed too
