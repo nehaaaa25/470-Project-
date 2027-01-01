@@ -9,6 +9,8 @@ MVC map:
     Controller -> app/routers/     (URL handlers)
     Services   -> app/services/    (business rules the controllers call)
 """
+import asyncio
+from contextlib import asynccontextmanager
 from urllib.parse import quote
 
 from fastapi import Depends, FastAPI, Request
@@ -33,6 +35,7 @@ from app.routers import (
     history,
     marketplace,
     materials,
+    notifications,
     pages,
     payments,
     pickups,
@@ -44,9 +47,19 @@ from app.routers import (
     wallet,
     zones,
 )
+from app.services.notification_service import reminder_loop
 from app.templating import render
 
-app = FastAPI(title=settings.app_name, dependencies=[Depends(load_current_user)])
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    """Sends the reminders of #18 in the background while the app runs."""
+    reminders = asyncio.create_task(reminder_loop())
+    yield
+    reminders.cancel()
+
+
+app = FastAPI(title=settings.app_name, lifespan=lifespan, dependencies=[Depends(load_current_user)])
 
 # Signed cookie that remembers who is logged in (8 hours).
 app.add_middleware(SessionMiddleware, secret_key=settings.secret_key, same_site="lax", max_age=8 * 60 * 60)
@@ -55,10 +68,11 @@ app.mount("/static", StaticFiles(directory=BASE_DIR / "app" / "static"), name="s
 
 for module in (pages, auth, materials, zones, centres, sponsors, special_items, plans, payments, pickups,
                dropoffs, rounds, marketplace, centre_map, complaints, wallet, rewards, challenges,
-               handovers, batches, history, analytics):
+               notifications, handovers, batches, history, analytics):
     app.include_router(module.router)
 app.include_router(marketplace.ws_router)  # live negotiation chat (WebSocket)
 app.include_router(challenges.ws_router)  # live team chat (WebSocket)
+app.include_router(notifications.ws_router)  # live notifications (WebSocket)
 
 
 @app.exception_handler(LoginRequired)
