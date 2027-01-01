@@ -6,6 +6,8 @@ Class diagram:
     CollectionRecord  1 ◆--- * CollectionRecordItem * ---- 1 MaterialCategory
     CollectionRecord  * ---- 0..1 PickupBooking
     CollectionRecord  * ---- 0..1 Collector
+    CollectionRecord is WasteHandover and CollectionRecordItem is HandoverItem in the diagram. Feature #11
+    (app/models/handover.py) adds the resident's answer: confirm() or dispute(reason).
 
 Tracks each household's waste collection activities: pickup history, collected
 material weights, quality inspection results, and earned eco-points (pending vs
@@ -56,6 +58,27 @@ class AcceptanceStatus(StrEnum):
         return self.value.replace("_", " ").capitalize()
 
 
+class HandoverStatus(StrEnum):
+    """The resident's answer to the recorded weights and quality (#11)."""
+
+    AWAITING_REVIEW = "awaiting_review"
+    CONFIRMED = "confirmed"
+    DISPUTED = "disputed"
+
+    @property
+    def label(self) -> str:
+        return self.value.replace("_", " ").capitalize()
+
+
+def default_accepted_kg(weight_kg: float, quality_status: str) -> float:
+    """What counts as accepted until the centre decides: all of it, half of it or nothing, depending on the sorting."""
+    if quality_status == QualityStatus.CONTAMINATED:
+        return 0.0
+    if quality_status == QualityStatus.PARTIALLY_CONTAMINATED:
+        return round(weight_kg * 0.5, 2)
+    return round(weight_kg, 2)
+
+
 def compute_item_points(material: MaterialCategory, weight_kg: float, quality_status: str) -> int:
     """Compute eco-points for a weighed item based on material rate and sorting quality.
 
@@ -101,6 +124,12 @@ class CollectionRecord(Base):
         String(20), default=PointsIssueStatus.ISSUED.value, index=True
     )
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.current_timestamp())
+    handover_status: Mapped[str] = mapped_column(  # #11
+        String(20), default=HandoverStatus.AWAITING_REVIEW.value,
+        server_default=HandoverStatus.AWAITING_REVIEW.value, index=True
+    )
+    resident_remark: Mapped[str | None] = mapped_column(Text)  # why the resident disputed it (#11)
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime)  # when the resident last answered (#11)
 
     resident: Mapped[Resident] = relationship(foreign_keys=[resident_id])
     booking: Mapped[PickupBooking | None] = relationship(foreign_keys=[booking_id])
@@ -153,12 +182,7 @@ class CollectionRecord(Base):
             raise ValueError("Item weight must be greater than 0.")
         pts = compute_item_points(material, weight_kg, quality_status)
         if accepted_weight_kg is None:
-            if quality_status == QualityStatus.CONTAMINATED:
-                accepted_weight_kg = 0.0
-            elif quality_status == QualityStatus.PARTIALLY_CONTAMINATED:
-                accepted_weight_kg = round(weight_kg * 0.5, 2)
-            else:
-                accepted_weight_kg = round(weight_kg, 2)
+            accepted_weight_kg = default_accepted_kg(weight_kg, quality_status)
         item = CollectionRecordItem(
             material=material,
             weight_kg=round(weight_kg, 2),
@@ -192,6 +216,28 @@ class CollectionRecord(Base):
             self.acceptance_status = AcceptanceStatus.PARTIALLY_ACCEPTED.value
         else:
             self.acceptance_status = AcceptanceStatus.ACCEPTED.value
+
+    @property
+    def is_awaiting_review(self) -> bool:
+        return self.handover_status == HandoverStatus.AWAITING_REVIEW
+
+    @property
+    def is_disputed(self) -> bool:
+        return self.handover_status == HandoverStatus.DISPUTED
+
+    def confirm(self) -> None:
+        self.handover_status = HandoverStatus.CONFIRMED.value
+        self.resident_remark = None
+        self.reviewed_at = datetime.now().replace(microsecond=0)
+
+    def dispute(self, reason: str) -> None:
+        self.handover_status = HandoverStatus.DISPUTED.value
+        self.resident_remark = reason
+        self.reviewed_at = datetime.now().replace(microsecond=0)
+
+    def reopen_review(self) -> None:
+        """Ask the resident again, after their dispute was answered. The dispute itself stays in the log."""
+        self.handover_status = HandoverStatus.AWAITING_REVIEW.value
 
     def issue_points(self) -> None:
         self.points_status = PointsIssueStatus.ISSUED.value
@@ -232,6 +278,14 @@ class CollectionRecordItem(Base):
     @property
     def quality_label(self) -> str:
         return QualityStatus(self.quality_status).label
+
+    def correct(self, weight_kg: float, quality_status: str, quality_note: str | None) -> None:
+        """Replace the recorded result, with the points and accepted weight that follow from it (#11)."""
+        self.weight_kg = round(weight_kg, 2)
+        self.quality_status = quality_status
+        self.quality_note = quality_note
+        self.accepted_weight_kg = default_accepted_kg(weight_kg, quality_status)
+        self.points_earned = compute_item_points(self.material, weight_kg, quality_status)
 
     def report_contamination(self, note: str) -> None:
         self.quality_status = QualityStatus.CONTAMINATED.value

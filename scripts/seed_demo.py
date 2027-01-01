@@ -22,6 +22,7 @@ from app.models import (
     CentreStaff,
     CollectionCentre,
     CollectionRecord,
+    HandoverEvent,
     ComplaintStatus,
     Collector,
     DisputeStatus,
@@ -364,6 +365,13 @@ def seed_demo_users(db: Session) -> None:
             r3.add_item(pet, 5.0, quality_status=QualityStatus.PROPERLY_SORTED.value)
             r3.add_item(food, 4.0, quality_status=QualityStatus.PROPERLY_SORTED.value)
             r3.refresh_overall_quality()
+
+            # One handover of each kind for the resident's review (#11); r3 still waits for it.
+            r1.confirm()
+            r1.events.append(HandoverEvent(actor=demo_resident, action="confirmed", created_at=r1.reviewed_at))
+            r2.dispute("I gave about 3 kg of cardboard, not 2 kg.")
+            r2.events.append(HandoverEvent(actor=demo_resident, action="disputed", note=r2.resident_remark,
+                                           created_at=r2.reviewed_at))
 
             db.add_all([r1, r2, r3])
 

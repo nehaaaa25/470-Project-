@@ -12,7 +12,10 @@
 
 {% call page_header("Collection Record #" ~ record.id, "clock-history", record.collected_at.strftime("%a %d %b %Y, %H:%M")) %}
   {{ status_badge(record.quality_status) }}
-  {% if can_issue and not record.is_points_issued %}
+  {% if can_open_handover %}
+    <a class="btn btn-sm btn-{{ 'eco' if record.is_awaiting_review and not is_staff else 'outline-secondary' }}" href="/handovers/{{ record.id }}"><i class="bi bi-clipboard-check"></i> {{ "Review handover" if record.is_awaiting_review and not is_staff else "Handover review" }}</a>
+  {% endif %}
+  {% if can_issue and not record.is_points_issued and not record.is_disputed %}
     {{ post_button("/history/records/" ~ record.id ~ "/issue-points", "Issue " ~ record.earned_points ~ " pts", style="eco", icon="check-lg") }}
   {% endif %}
 {% endcall %}
@@ -37,6 +40,7 @@
           <dt class="col-5">Earned points</dt>
           <dd class="col-7 fw-semibold text-eco">+{{ record.earned_points }} pts {{ status_badge(record.points_status) }}</dd>
           <dt class="col-5">Quality result</dt><dd class="col-7">{{ status_badge(record.quality_status) }}</dd>
+          <dt class="col-5">Resident's review</dt><dd class="col-7">{{ status_badge(record.handover_status) }}</dd>
           {% if record.quality_note %}
             <dt class="col-5">Inspection note</dt><dd class="col-7">{{ record.quality_note }}</dd>
           {% endif %}

@@ -18,7 +18,7 @@ from fastapi.responses import RedirectResponse
 
 from app.dependencies import DbSession, LoggedInUser, StaffUser, found, require_roles
 from app.models import AcceptanceStatus, CollectionCentre, Collector, PointsIssueStatus, QualityStatus, Resident, Role, ServiceZone, User
-from app.services import analytics_service
+from app.services import analytics_service, handover_service
 from app.services import history_service as svc
 from app.services import material_service
 from app.services.validation import ServiceError
@@ -271,6 +271,7 @@ def record_detail(request: Request, db: DbSession, user: LoggedInUser, record_id
             "record": record,
             "is_staff": svc.is_recorder(user),
             "can_issue": svc.is_issuer(user),
+            "can_open_handover": handover_service.can_view(user, record),
             "centres": [(c.id, c.name) for c in centres],
             "acceptance_statuses": [(s.value, s.label) for s in AcceptanceStatus],
         },
