@@ -64,6 +64,8 @@
                   <td>
                     <div class="fw-semibold">{{ item.material.name }}</div>
                     {% if item.quality_note %}<div class="small text-body-secondary">{{ item.quality_note }}</div>{% endif %}
+                    {% if item.batch_id and is_staff %}<div class="small"><a href="/batches/{{ item.batch_id }}">Batch #{{ item.batch_id }}</a></div>{% endif %}
+                    {% if item.decision %}<div class="small text-body-secondary">Centre: {{ item.decision.decision|replace("_", " ") }}{% if item.decision.reason %} ({{ item.decision.reason }}){% endif %}</div>{% endif %}
                   </td>
                   <td class="small">
                     {% if item.material.bin_type %}

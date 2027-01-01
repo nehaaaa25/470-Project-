@@ -20,6 +20,7 @@
         <a class="btn btn-eco-soft" href="/history/record"><i class="bi bi-plus-lg"></i> Record collection</a>
       {% elif has_role(current_user, 'centre_staff') %}
         <a class="btn btn-eco" href="/dropoffs"><i class="bi bi-check2-square"></i> Check in drop-offs</a>
+        <a class="btn btn-eco-soft" href="/batches"><i class="bi bi-boxes"></i> Inspect batches</a>
       {% elif has_role(current_user, 'recycler') %}
         <a class="btn btn-eco" href="/marketplace"><i class="bi bi-shop"></i> Browse marketplace</a>
       {% elif has_role(current_user, 'sponsor') %}

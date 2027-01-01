@@ -91,7 +91,8 @@
                     "collected": "success", "delayed": "warning", "missed": "danger", "refused": "danger",
                     "properly_sorted": "success", "partially_contaminated": "warning", "contaminated": "danger",
                     "issued": "success", "reversed": "secondary", "partially_accepted": "info",
-                    "awaiting_review": "warning", "confirmed": "success", "disputed": "danger"} %}
+                    "awaiting_review": "warning", "confirmed": "success", "disputed": "danger",
+                    "in_transit": "info"} %}
   <span class="badge text-bg-{{ colours.get(status, 'secondary') }}">{{ status|replace('_', ' ')|capitalize }}</span>
 {%- endmacro %}
 

@@ -134,7 +134,6 @@ def _record_form_ctx(
     residents = list(db.scalars(select(Resident).order_by(Resident.name)))
     collectors = list(db.scalars(select(Collector).order_by(Collector.name)))
     zones = list(db.scalars(select(ServiceZone).order_by(ServiceZone.name)))
-    centres = list(db.scalars(select(CollectionCentre).order_by(CollectionCentre.name)))
     materials = material_service.list_categories(db)
 
     form = form or {
@@ -142,7 +141,6 @@ def _record_form_ctx(
         "collected_date": date.today().isoformat(),
         "booking_id": "",
         "zone_id": "",
-        "centre_id": "",
         "collector_id": str(user.id) if user.role == Role.COLLECTOR else "",
         "points_status": PointsIssueStatus.ISSUED.value,
         "quality_note": "",
@@ -169,7 +167,6 @@ def _record_form_ctx(
         "residents": [(r.id, f"{r.name} ({r.address})") for r in residents],
         "collectors": [(c.id, f"{c.name} ({c.vehicle_no or 'No vehicle'})") for c in collectors],
         "zones": [(z.id, z.name) for z in zones],
-        "centres": [(c.id, c.name) for c in centres],
         "bookings": [(b.id, f"#{b.id} · {b.scheduled_date:%d %b %Y} · {b.type_label}") for b in bookings],
         "materials": [(m.id, f"{m.name} ({m.points_per_kg} pts/kg)") for m in materials],
         "qualities": [(q.value, q.label) for q in QualityStatus],
@@ -205,7 +202,6 @@ async def record_submit(request: Request, db: DbSession, actor: RecorderUser):
         "collected_date": str(data.get("collected_date", "")),
         "booking_id": str(data.get("booking_id", "")),
         "zone_id": str(data.get("zone_id", "")),
-        "centre_id": str(data.get("centre_id", "")),
         "collector_id": str(data.get("collector_id", "")),
         "points_status": str(data.get("points_status", PointsIssueStatus.ISSUED.value)),
         "quality_note": str(data.get("quality_note", "")),
@@ -235,7 +231,6 @@ async def record_submit(request: Request, db: DbSession, actor: RecorderUser):
             collected_date=form["collected_date"],
             booking_id=form["booking_id"],
             zone_id=form["zone_id"],
-            centre_id=form["centre_id"],
             collector_id=form["collector_id"],
             quality_note=form["quality_note"],
             points_status=form["points_status"],

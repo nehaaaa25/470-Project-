@@ -1,0 +1,20 @@
+{# Checklist of collected materials that can go into a batch. #}
+{% macro item_checklist(items, chosen=()) -%}
+  <div class="table-responsive">
+    <table class="table table-sm align-middle">
+      <thead><tr><th></th><th>Material</th><th class="text-end">Recorded</th><th>Quality</th><th>Handover</th></tr></thead>
+      <tbody>
+        {% for i in items %}
+          <tr>
+            <td><input class="form-check-input" type="checkbox" name="item_ids" value="{{ i.id }}" id="item-{{ i.id }}" {% if i.id|string in chosen %}checked{% endif %}></td>
+            <td><label class="fw-semibold" for="item-{{ i.id }}">{{ i.material.name }}</label></td>
+            <td class="text-end text-nowrap">{{ "%.2f"|format(i.weight_kg) }} kg</td>
+            <td class="small">{{ i.quality_label }}</td>
+            <td class="small">#{{ i.record_id }} · {{ i.record.resident.name }}
+              <div class="text-body-secondary">{{ i.record.collected_at.strftime("%d %b %Y") }}{% if i.record.collector %} · {{ i.record.collector.name }}{% endif %}</div></td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{%- endmacro %}

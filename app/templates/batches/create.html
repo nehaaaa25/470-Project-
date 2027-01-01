@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_header, error_alert %}
+{% from "batches/_items.html" import item_checklist %}
+{% block title %}New Batch{% endblock %}
+{% block content %}
+<nav aria-label="breadcrumb"><ol class="breadcrumb small">
+  <li class="breadcrumb-item"><a href="/batches">Batches</a></li>
+  <li class="breadcrumb-item active" aria-current="page">New batch</li>
+</ol></nav>
+{% call page_header("New Batch", "boxes", "Choose the centre, then the collected materials that go there.") %}{% endcall %}
+{{ error_alert(error) }}
+
+<div class="card">
+  <div class="card-body">
+    {% if not waiting %}
+      <p class="text-body-secondary mb-0">No collected materials are waiting for a batch. Materials of a disputed handover can be added once the dispute is answered.</p>
+    {% else %}
+      <form method="get" action="/batches/new" class="d-flex flex-wrap align-items-end gap-2 mb-3">
+        <div>
+          <label class="form-label" for="centre">Centre</label>
+          <select class="form-select" id="centre" name="centre">
+            <option value="">Choose a centre…</option>
+            {% for c in centres %}<option value="{{ c.id }}" {% if centre and c.id == centre.id %}selected{% endif %}>{{ c.name }}</option>{% endfor %}
+          </select>
+        </div>
+        <button class="btn btn-outline-secondary" type="submit">Show materials</button>
+      </form>
+      {% if centre %}
+        {% if items %}
+          <form method="post" action="/batches/new">
+            <input type="hidden" name="centre_id" value="{{ centre.id }}">
+            {{ item_checklist(items, chosen) }}
+            <button class="btn btn-eco" type="submit">Create batch</button>
+          </form>
+        {% endif %}
+        {% if waiting|length > items|length %}
+          <p class="small text-body-secondary mt-3 mb-0">{{ waiting|length - items|length }} other waiting material(s) are not shown, because {{ centre.name }} does not accept them.</p>
+        {% endif %}
+      {% else %}
+        <p class="text-body-secondary mb-0">{{ waiting|length }} collected material(s) are waiting for a batch.</p>
+      {% endif %}
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

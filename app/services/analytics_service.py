@@ -170,6 +170,9 @@ def update_record_acceptance(
     acceptance_status: str,
     accepted_weights: dict[int, str] | None = None,
 ) -> None:
+    if any(item.batch_id for item in record.items):
+        raise ServiceError("Materials of this collection are in a batch, so the centre's inspection decides what is "
+                           "accepted (#12).")
     if str(centre_id or "").strip():
         cid = v.integer(centre_id, "Collection centre")
         centre = db.get(CollectionCentre, cid)

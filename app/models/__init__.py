@@ -86,6 +86,7 @@ from app.models.history import (                                                
     QualityStatus,
 )
 from app.models.handover import HandoverEvent                                                # #11 Nowrin
+from app.models.batch import BatchInspection, BatchStatus, PortionDecision, WasteBatch       # #12 Nowrin
 from app.models.analytics import AnalyticsDashboard                                          # #13 Nowrin
 
 __all__ = [
@@ -111,5 +112,6 @@ __all__ = [
     "AcceptanceStatus", "CollectionHistory", "CollectionRecord", "CollectionRecordItem", "PointsIssueStatus",
     "QualityStatus",
     "HandoverEvent", "HandoverStatus",
+    "BatchInspection", "BatchStatus", "PortionDecision", "WasteBatch",
     "AnalyticsDashboard",
 ]

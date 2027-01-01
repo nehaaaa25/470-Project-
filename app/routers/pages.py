@@ -7,6 +7,7 @@ from sqlalchemy import func, select, text
 from app.dependencies import DbSession, LoggedInUser
 from app.models import (
     AppointmentStatus,
+    BatchStatus,
     CollectionCentre,
     CollectionRecord,
     ComplaintStatus,
@@ -29,8 +30,8 @@ from app.models import (
     Sponsor,
 )
 from app.services import (
-    analytics_service, chat_service, dropoff_service, handover_service, history_service, pickup_service, plan_service,
-    points_service, round_service, special_item_service,
+    analytics_service, batch_service, chat_service, dropoff_service, handover_service, history_service, pickup_service,
+    plan_service, points_service, round_service, special_item_service,
 )
 from app.services.auth_service import FIELD_LABELS, PROFILE_FIELDS
 from app.templating import render
@@ -70,6 +71,9 @@ def _stats(db, user) -> list[dict]:
         stats.append({"label": "Disputed handovers",
                       "value": handover_service.count_by_status(db, user)[HandoverStatus.DISPUTED],
                       "url": "/handovers?status=disputed"})
+        stats.append({"label": "Batches in transit",
+                      "value": batch_service.count_by_status(db, user)[BatchStatus.IN_TRANSIT],
+                      "url": "/batches?status=in_transit"})
         stats.append({"label": "Paused (unpaid) plans",
                       "value": _count(db, Subscription, Subscription.status == SubscriptionStatus.PAUSED),
                       "url": "/plans?status=paused"})
@@ -145,6 +149,8 @@ def _stats(db, user) -> list[dict]:
              "url": "/dropoffs"},
             {"label": "Checked in today", "value": sum(a.status == AppointmentStatus.CHECKED_IN for a in appointments),
              "url": "/dropoffs"},
+            {"label": "Batches to inspect", "value": batch_service.count_by_status(db, user)[BatchStatus.IN_TRANSIT],
+             "url": "/batches?status=in_transit"},
         ]
     if role == Role.COLLECTOR:
         rounds = round_service.rounds_of(db, user)
@@ -159,6 +165,7 @@ def _stats(db, user) -> list[dict]:
             {"label": "Disputed handovers",
              "value": handover_service.count_by_status(db, user)[HandoverStatus.DISPUTED],
              "url": "/handovers?status=disputed"},
+            {"label": "Materials to batch", "value": len(batch_service.waiting_items(db, user)), "url": "/batches/new"},
         ]
     return []
 
